@@ -1,0 +1,55 @@
+{
+  "abi": "prg32-metadata-1.0",
+  "id": "org.riscv-prg32.the-nuthacker",
+  "title": "The Nuthacker",
+  "version": "1.0.0",
+  "summary": "A Christmas platform game freely inspired by E. T. A. Hoffmann's Nutcracker and Mouse King and The Educated Cat, with Tchaikovsky's Nutcracker on an eight-voice SID-like synth.",
+  "description": "At midnight on Christmas Eve the clock whirrs and the mice pour out of the parlour floor. Play the wooden Nutcracker with his sword, or Murr, the Educated Tom-cat with sharp claws and a double jump, and lead Mary's toys through seven chapters: the parlour, the glass cupboard, the Sugar-candy Meadow, the snowy rooftops, the Christmas-tree Wood, Bonbonstown on the Lemonade Stream and Confectionerbury, where the seven-headed Mouse King waits with his seven crowns. Stomp and strike mouse soldiers, grenadiers that throw cheese and hoppers, ride rafts and swans across the lemonade and the Rose Lake, break nut boxes, collect walnuts (100 give a life), golden nuts and sugar plums, and light the candles that keep your place. Join a network party: friends playing the same cartridge appear as ghosts, and carolling next to one doubles every point. Scores go to the Hall of Nuts on the console and to the Cartridge Store leaderboard. Original 8-bit indexed-colour pixel art with colour cycling and parallax, and an original eight-voice stereo SID-like arrangement of the March and the Dance of the Sugar Plum Fairy from Tchaikovsky's The Nutcracker (1892, public domain).",
+  "authors": [
+    {
+      "name": "Raffaele Montella",
+      "affiliation": "UniParthenope"
+    }
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/riscv-prg32/TheNuthacker",
+  "repository": "https://github.com/riscv-prg32/TheNuthacker",
+  "language": "en",
+  "tags": [
+    "game",
+    "platformer",
+    "christmas",
+    "nutcracker",
+    "hoffmann",
+    "tchaikovsky",
+    "multiplayer",
+    "leaderboard",
+    "riscv",
+    "indexed-color",
+    "sid-like",
+    "stereo"
+  ],
+  "created_at": "2026-12-20T00:00:00Z",
+  "updated_at": "2026-12-20T00:00:00Z",
+  "runtime": {
+    "platform": "PRG32",
+    "isa": "RV32IMC",
+    "architectures": [
+      {
+        "id": "esp32c6",
+        "label": "ESP32-C6 hardware",
+        "target": "esp32c6",
+        "display": "ili9341",
+        "isa": "RV32IMC"
+      },
+      {
+        "id": "qemu",
+        "label": "QEMU virtual screen",
+        "target": "esp32c3",
+        "display": "qemu-rgb",
+        "isa": "RV32IMC"
+      }
+    ]
+  },
+  "players": "1-8"
+}

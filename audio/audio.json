@@ -1,0 +1,195 @@
+{
+  "samples": [],
+  "instruments": [
+    {
+      "name": "lead_a",
+      "sample_id": 35790,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 2,
+      "decay": 70,
+      "sustain": 160,
+      "release": 34
+    },
+    {
+      "name": "lead_b",
+      "sample_id": 35798,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 2,
+      "decay": 70,
+      "sustain": 160,
+      "release": 34
+    },
+    {
+      "name": "lead_c",
+      "sample_id": 35806,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 2,
+      "decay": 70,
+      "sustain": 160,
+      "release": 34
+    },
+    {
+      "name": "brass",
+      "sample_id": 35553,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 6,
+      "decay": 80,
+      "sustain": 170,
+      "release": 40
+    },
+    {
+      "name": "celesta",
+      "sample_id": 33760,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 62,
+      "sustain": 40,
+      "release": 60
+    },
+    {
+      "name": "bass",
+      "sample_id": 34592,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 70,
+      "sustain": 120,
+      "release": 24
+    },
+    {
+      "name": "pizz",
+      "sample_id": 34578,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 40,
+      "sustain": 0,
+      "release": 16
+    },
+    {
+      "name": "kick",
+      "sample_id": 36003,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 40,
+      "sustain": 0,
+      "release": 10
+    },
+    {
+      "name": "snare",
+      "sample_id": 33635,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 30,
+      "sustain": 0,
+      "release": 12
+    },
+    {
+      "name": "hat",
+      "sample_id": 33763,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 14,
+      "sustain": 0,
+      "release": 6
+    },
+    {
+      "name": "pad",
+      "sample_id": 33632,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 30,
+      "decay": 80,
+      "sustain": 180,
+      "release": 80
+    },
+    {
+      "name": "flute",
+      "sample_id": 34784,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 10,
+      "decay": 60,
+      "sustain": 190,
+      "release": 40
+    },
+    {
+      "name": "strings",
+      "sample_id": 34401,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 20,
+      "decay": 90,
+      "sustain": 170,
+      "release": 60
+    },
+    {
+      "name": "crash",
+      "sample_id": 34531,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 110,
+      "sustain": 0,
+      "release": 60
+    },
+    {
+      "name": "sfx_blip",
+      "sample_id": 34770,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 34,
+      "sustain": 0,
+      "release": 10
+    },
+    {
+      "name": "sfx_bell",
+      "sample_id": 33760,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 70,
+      "sustain": 0,
+      "release": 50
+    },
+    {
+      "name": "sfx_noise",
+      "sample_id": 34595,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 40,
+      "sustain": 0,
+      "release": 16
+    },
+    {
+      "name": "sfx_low",
+      "sample_id": 36131,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 60,
+      "sustain": 0,
+      "release": 24
+    },
+    {
+      "name": "sfx_saw",
+      "sample_id": 36641,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 36,
+      "sustain": 0,
+      "release": 14
+    }
+  ]
+}
