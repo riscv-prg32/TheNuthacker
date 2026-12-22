@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.0 - 2026-12-22
+
+- All the music is now from Tchaikovsky's *The Nutcracker*. Grieg's *In the Hall
+  of the Mountain King*, *Swan Lake*, *O Tannenbaum* and our own interludes are
+  gone; the *Waltz of the Flowers* and the *Chinese Dance* join the March, the
+  Trepak, the Reed Flutes and the Sugar Plum Fairy. The Mouse King fights to the
+  minor-key middle section of the Reed Flutes and the Trepak's.
+- Melodies rewritten with their real rhythms: the March's triplets and dotted
+  runs (a note of each triplet was missing) at its real tempo, the bass
+  clarinet's runs, the piccolo's runs and trills, a true three-four for the Waltz.
+- Smoother pads that move by the nearest note, and beats that follow the metre.
+- The extended title: *The Nuthacker - A Nutcracker Adventure - A RISC-V
+  Christmas Tale - An original PRG32 video game*.
+- A credits screen, from the title menu and after the ending, with the statement
+  of independence that is also in the README and the Store description.
+- Patterns are stored more compactly, and songs share arrangements.
+
 ## 1.2.0 - 2026-12-22
 
 - The Nutcracker is red: jacket, trousers and cap, and so is the coat of young

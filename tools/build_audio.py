@@ -1,36 +1,41 @@
 #!/usr/bin/env python3
 """Arrange the soundtrack of The Nuthacker for PRG32's SID-like synthesizer.
 
-  python3 tools/build_audio.py
+  python3 tools/build_audio.py           writes the outputs below
+  python3 tools/build_audio.py --audit   also lists melody notes outside our chords
 
 Outputs (deterministic; committed):
   audio/audio.json   the instruments, for PRG32's AUD0 packer (no samples)
   src/gen/music.inc  patterns, songs and effects for src/nh_music.h
 
-The music is Tchaikovsky's, from The Nutcracker (1892; in the public domain):
-the March (Act I, No. 2), the Dance of the Sugar Plum Fairy, the Russian
-Dance (Trepak) and the Dance of the Reed Flutes (Act II, No. 12c and 12d).
-The themes were checked against note-by-note transcriptions (for the Trepak
-and the Reed Flutes: the flutetunes.com solo-flute arrangement of the suite,
-its MIDI read note by note and compared with its engraved score); the 8-voice arrangements,
-the variations, the bass lines, the drums and the jingles are written for this
-game. Since 1.2 three more tunes in the public domain join them, written down
-from their well-known melodies: Grieg's In the Hall of the Mountain King (1875)
-for the Mouse King, the swans' theme of Tchaikovsky's Swan Lake (1876) for the
-Lake of Almond Milk, and the carol O Tannenbaum for Nuremberg and the Wood.
+Every tune is Tchaikovsky's, from The Nutcracker, Op. 71 (1892, public domain):
+the March (No. 2) and, from the second act, the Chinese Dance (Tea), the Russian
+Dance (Trepak), the Dance of the Reed Flutes, the Waltz of the Flowers and the
+Dance of the Sugar Plum Fairy. No other composer's music and no melody of our own.
+
+The melodies were read note by note, pitch and rhythm, from transcriptions: the
+Chinese Dance, the Trepak, the Reed Flutes and the Waltz from the MIDI files of
+the flutetunes.com arrangement of the suite (in its keys), the March and the
+Sugar Plum Fairy from column-timed letter notation. Kept: the March's triplets
+and dotted runs, the bass clarinet's runs, the piccolo's runs and trills in
+thirty-seconds. Simplified: the Waltz's grace notes and trills are left out,
+the septuplet runs of the Chinese Dance have a longer first note, and the upbeat
+to the Trepak's repeat is an octave lower. The harmony under the melodies, the
+basses, second voices and drums are arranged for this game's eight voices.
 Everything is an oscillator: there is no sample and no recording.
 
 Voices 6 and 7 of every song hold the echo and the second pad, the parts least
 missed when a sound effect borrows them. tools/render_audio.py plays the songs
 through a model of the synthesizer and measures levels and clipping.
 
-A pattern is 16 steps (one 4/4 bar, or two 2/4 bars, in sixteenth notes).
-Step values: 0 hold, 1 note off, 2 kick, 3 snare, 4 hat, 5 crash; 12 and up
-are MIDI notes.
+A pattern is 16 steps, whatever the metre; a song says how many steps make a
+beat. Step values: 0 hold, 1 note off, 2 kick, 3 snare, 4 hat, 5 crash; 12 and
+up are MIDI notes.
 """
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -87,7 +92,7 @@ CHORDS = {
     "F#7": (6, (0, 4, 7, 10)), "B": (11, (0, 4, 7)), "Bm": (11, (0, 3, 7)), "A": (9, (0, 4, 7)),
     "E": (4, (0, 4, 7)), "Cm": (0, (0, 3, 7)), "F": (5, (0, 4, 7)), "Dm": (2, (0, 3, 7)),
     "F#m": (6, (0, 3, 7)), "C#7": (1, (0, 4, 7, 10)), "C#m": (1, (0, 3, 7)), "G#7": (8, (0, 4, 7, 10)),
-    "F#": (6, (0, 4, 7)), "E7x": (4, (0, 4, 7, 10)),
+    "Bb": (10, (0, 4, 7)), "Eb": (3, (0, 4, 7)), "F7": (5, (0, 4, 7, 10)),
 }
 
 
@@ -96,531 +101,510 @@ def midi(tok):
     return 12 * (octave + 1) + NOTE[name]
 
 
-def line(text, steps=STEPS):
+def notes(text):
+    """A line of tokens NOTE:STEPS (or k s h x for drums, - for silence, . to hold)."""
     out = []
     for tok in text.split():
         name, _, dur = tok.partition(":")
         n = int(dur or 1)
-        if name == "-":
-            out += [OFF] + [HOLD] * (n - 1)
-        elif name in ("k", "s", "h", "x"):
-            out += [{"k": KICK, "s": SNARE, "h": HAT, "x": CRASH}[name]] + [HOLD] * (n - 1)
-        elif name == ".":
-            out += [HOLD] * n
-        else:
-            out += [midi(name)] + [HOLD] * (n - 1)
-    if len(out) != steps:
-        raise SystemExit(f"pattern {text!r} has {len(out)} steps")
+        head = {"-": OFF, ".": HOLD, "k": KICK, "s": SNARE, "h": HAT, "x": CRASH}.get(name)
+        out += [midi(name) if head is None else head] + [HOLD] * (n - 1)
     return out
 
 
-def transpose(pat, k):
-    return [v + k if v >= 12 else v for v in pat]
-
-
-def octave(pat, k):
-    return transpose(pat, 12 * k)
-
-
-# ---- the themes --------------------------------------------------------------------
-# March, G major. Bars 1-8 after the score; the triplet of bar 1 becomes two
-# sixteenths. Bar 9 (the cadence back to G) is ours.
-MARCH = [
-    "D5:2 D5:1 D5:1 E5:2 E5:2 F#5:2 D5:2 E5:4",
-    "D5:2 D5:1 D5:1 E5:2 E5:2 F#5:2 D5:2 E5:4",
-    "E5 D5 C5 B4 A4 G4 F#4 D5 B4 C5 B4 A4 G4 F#4 E4 G4",
-    "F#4 E4 D#4 A4 G4 F#4 E4 B4 C5 B4 A4 G4 D5:4",
-    "D5:2 D5:1 D5:1 E5:2 E5:2 F#5:2 D5:2 E5:4",
-    "D5:2 D5:1 D5:1 E5:2 E5:2 F#5:2 D5:2 E5:4",
-    "E5 D5 C5 B4 A4 G4 F#4 A4 F#5 E5 D5 C5 B4 A4 G4 B4",
-    "E5 D5 C5 E5 F#5 E5 D5 F#5 G5 F#5 E5 F#5 D#5:2 F#5:2",
-]
-MARCH_END = "G5:4 D5:2 B4:2 G4:4 -:4"
-MARCH_CHORDS = [("G", "Em"), ("G", "Em"), ("C", "Am"), ("B7", "D"), ("G", "Em"), ("G", "Em"), ("C", "D"),
-                ("Am", "B7")]
-# A middle section of our own in E minor, on the march's fanfare rhythm.
-MARCH_MID = [
-    "B4:2 B4:1 B4:1 B4:2 G4:2 E4:2 G4:2 B4:4",
-    "C5:2 C5:1 C5:1 C5:2 A4:2 F#4:2 A4:2 C5:4",
-    "B4 A4 G4 F#4 E4 F#4 G4 A4 B4 C5 B4 A4 G4 F#4 E4:2",
-    "D#4:2 F#4:2 B4:2 A4:2 G4:2 F#4:2 B4:4",
-]
-MARCH_MID_CHORDS = [("Em", "Em"), ("Am", "D"), ("Em", "Em"), ("B7", "B7")]
-
-# Dance of the Sugar Plum Fairy, E minor, two 2/4 bars per pattern. The bass
-# clarinet's thirty-second runs are thinned to sixteenths.
-SUGAR = [
-    "G5 E5 G5:2 F#5:2 D#5:2 E5:2 D5 D5 D5:2 C#5 C#5",
-    "C#5:2 C5 C5 C5:2 B4 E5 C5 E5 B4:2 E4 C4 A#3:2",
-    "G4 E4 G4:2 F#4:2 C5:2 B4:2 G5 G5 G5:2 F#5 F#5",
-    "F#5:2 E5 E5 E5:2 D#5 F#5 E5 F#5 D#5:2 B3 G3 E3:2",
-    "G5 E5 G5:2 F#5:2 D#5:2 E5:2 D5 D5 D5:2 C#5 C#5",
-    "C#5:2 C5 C5 C5:2 B4 E5 C5 E5 B4:2 G4 E4 C#4:2",
-    "E5 C#5 E5:2 D#5:4 D5 B4 D5:2 C#5:4",
-    "C5 A4 C5:2 B4:4 B4 B5 E5:5 C#5",
-]
-SUGAR_CHORDS = [("Em", "E7"), ("Am", "B7"), ("Em", "B7"), ("B7", "Em"), ("Em", "E7"), ("Am", "B7"),
-                ("A7", "F#7"), ("Am", "B7")]
-
-
-# Russian Dance (Trepak), G major, 2/4: two bars per pattern (bars 1-8, then
-# 1-6 again and 15-16, whose closing run is taken an octave lower to loop).
-TREPAK = [
-    "G5:2 G5:1 F#5:1 G5:2 G5:2 E5:2 D5:2 C5:2 E5:2",
-    "D5:2 D5:1 C#5:1 D5:2 D5:2 B4:2 A4:2 G4:2 B4:1 D5:1",
-    "A4:2 A4:1 D5:1 G4:2 G4:1 D5:1 F#4:2 F#4:1 D5:1 A4:2 A4:1 D5:1",
-    "B4:2 B4:1 D5:1 G4:2 G4:1 D5:1 A4:2 G4:2 A4:1 D5:1 E5:1 F#5:1",
-    "G5:2 G5:1 F#5:1 G5:2 G5:2 E5:2 D5:2 C5:2 E5:2",
-    "D5:2 D5:1 C#5:1 D5:2 D5:2 B4:2 A4:2 G4:2 B4:1 D5:1",
-    "A4:2 A4:1 D5:1 G4:2 G4:1 D5:1 F#4:2 F#4:1 D5:1 A4:2 A4:1 D5:1",
-    "B4:2 B4:1 D5:1 A4:2 A4:1 D5:1 G4:2 E4:2 G4:1 D5:1 E5:1 F#5:1",
-]
-TREPAK_CHORDS = [("G", "C"), ("D", "G"), ("D7", "D7"), ("G", "D7"), ("G", "C"), ("D", "G"), ("D7", "D7"),
-                 ("G", "G")]
-
-# Dance of the Reed Flutes, D major, 2/4: bars 1-8, two per pattern. Its
-# thirty-second runs become sixteenths and the grace notes are left out.
-REEDS = [
-    "D5 C#5 D5 C#5 D5:2 C#5:2 E5:2 D5 A5 D6 F#6:3",
-    "G6 F#6 G6 F#6 E6 D6 A5 F#5 D5:4 C#6:4",
-    "B5 B4 B4 B4 B4:2 A4:2 B5 B4 B4 B4 B4:2 A4:2",
-    "D6 D5 D5 D5 D5 C#5 E5 D5 D5 C#5 B4 A4 G6:2 E6 G5",
-]
-REEDS_CHORDS = [("D", "D"), ("D", "A7"), ("Em", "A7"), ("D", "A7")]
-
-
-# Grieg, In the Hall of the Mountain King, B minor: the theme and its answer on
-# F sharp, a bar of eight quavers per pattern.
-KING_A = [
-    "B3:2 C#4:2 D4:2 E4:2 F#4:2 D4:2 F#4:4", "F4:2 C#4:2 F4:4 E4:2 C4:2 E4:4",
-    "B3:2 C#4:2 D4:2 E4:2 F#4:2 D4:2 F#4:2 B4:2", "A4:2 F#4:2 D4:2 F#4:2 A4:8",
-]
-KING_B = [
-    "F#4:2 G#4:2 A#4:2 B4:2 C#5:2 A#4:2 C#5:4", "D5:2 A#4:2 D5:4 C#5:2 A#4:2 C#5:4",
-    "F#4:2 G#4:2 A#4:2 B4:2 C#5:2 A#4:2 C#5:4", "D5:2 A#4:2 D5:4 C#5:8",
-]
-KING_A_CHORDS = [("Bm", "Bm"), ("C#7", "C"), ("Bm", "Bm"), ("D", "D")]
-KING_B_CHORDS = [("F#", "F#"), ("Bm", "F#"), ("F#", "F#"), ("Bm", "F#")]
-
-# Tchaikovsky, Swan Lake, the swans' theme, B minor; the middle section is ours.
-SWANS = [
-    "F#5:8 B4:2 C#5:2 D5:2 E5:2", "F#5:6 D5:2 F#5:6 D5:2", "F#5:6 B4:2 D5:2 B4:2 G4:2 D5:2",
-    "B4:10 E5:2 D5:2 C#5:2",
-    "F#5:8 B4:2 C#5:2 D5:2 E5:2", "F#5:6 D5:2 F#5:6 D5:2", "F#5:6 B4:2 D5:2 B4:2 G4:2 D5:2", "B4:12 -:4",
-]
-SWANS_CHORDS = [("Bm", "Bm"), ("Bm", "D"), ("Bm", "G"), ("Em", "F#7"), ("Bm", "Bm"), ("Bm", "D"), ("Bm", "G"),
-                ("Bm", "Bm")]
-SWANS_MID = ["D5:6 E5:2 F#5:4 D5:4", "E5:6 F#5:2 G5:4 E5:4", "F#5:6 G5:2 A5:4 F#5:4", "G5:4 F#5:4 E5:4 C#5:4"]
-SWANS_MID_CHORDS = [("G", "D"), ("Em", "A"), ("D", "Bm"), ("Em", "F#7")]
-
-# O Tannenbaum (traditional), G major, 3/4: twelve bars of twelve sixteenths,
-# which three-in-four pack into nine patterns. The upbeat closes the last bar.
-TANNENBAUM = (
-    "G4:3 G4:1 G4:6 A4:2  B4:3 B4:1 B4:6 B4:2  A4:2 B4:2 C5:4 F#4:4  A4:4 G4:4 -:2 D5:2 "
-    "D5:2 B4:2 E5:6 D5:2  D5:2 C5:2 C5:6 C5:2  C5:2 A4:2 D5:6 C5:2  C5:2 B4:2 B4:4 -:2 D4:2 "
-    "G4:3 G4:1 G4:6 A4:2  B4:3 B4:1 B4:6 B4:2  A4:2 B4:2 C5:4 F#4:4  A4:4 G4:4 -:2 D4:2")
-TANNENBAUM_CHORDS = ["G", "G", "Am", "G", "G", "Am", "D7", "G", "G", "G", "Am", "G"]
-
-
-# ---- arranging -------------------------------------------------------------------
-def flat(bars):
-    return [v for b in bars for v in b]
-
-
-def chunk(steps):
-    assert len(steps) % STEPS == 0, len(steps)
-    return [steps[i:i + STEPS] for i in range(0, len(steps), STEPS)]
-
-
-def echo(bars, delay=3):
-    """The same part some sixteenths later; it wraps, as the song loops."""
-    f = flat(bars)
-    return chunk(f[-delay:] + f[:-delay])
-
-
-def harmony(bars, chords, low=3):
-    """A second voice under the melody: the nearest chord note at least a third below."""
+def bars(texts, size):
     out = []
-    for bar, pair in zip(bars, chords):
-        row = []
-        for i, v in enumerate(bar):
-            if v < 12:
-                row.append(v)
-                continue
-            root, tones = CHORDS[pair[i * len(pair) // len(bar)]]
-            n = v - low
-            while (n - root) % 12 not in tones:
-                n -= 1
-            row.append(n)
-        out.append(row)
+    for t in texts:
+        b = notes(t)
+        if len(b) != size:
+            raise SystemExit(f"bar {t!r} has {len(b)} steps, not {size}")
+        out += b
     return out
 
 
-def rest(n):
-    return [[OFF] + [HOLD] * (STEPS - 1) for _ in range(n)]
+def transpose(part, k):
+    return [v + k if v >= 12 else v for v in part]
 
 
-def drums(bars, beat, fill, section=8):
-    """A beat with a fill every fourth bar and a crash where a section begins."""
-    out = []
-    for i in range(bars):
-        d = line(DRUMS[fill if i % 4 == 3 else beat])
-        if i % section == 0:
-            d[0] = CRASH
-        out.append(d)
+def dotted(text):
+    """The March's running figure: dotted eighth and sixteenth, as played."""
+    return " ".join(f"{n}:{(5, 1)[i % 2]}" for i, n in enumerate(text.split()))
+
+
+# ---- the themes, after the transcriptions --------------------------------------------
+# March, G major, 4/4, 24 steps a bar (a triplet eighth is 2). Bars 1-16.
+FANFARE = ["D5:6 D5:2 D5:2 D5:2 E5:6 E5:6", "F#5:6 D5:6 E5:12"] * 2
+MARCH = FANFARE + [
+    dotted("E5 D5 C5 B4 A4 G4 F#4 D5"), dotted("B4 C5 B4 A4 G4 F#4 E4 G4"),
+    dotted("F#4 E4 D#4 A4 G4 F#4 E4 B4"), dotted("C5 B4 A4 G4") + " D5:12",
+] + FANFARE + [
+    dotted("E5 D5 C5 B4 A4 G4 F#4 A4"), dotted("F#5 E5 D5 C5 B4 A4 G4 B4"),
+    dotted("E5 D5 C5 E5 F#5 E5 D5 F#5"), dotted("G5 F#5 E5 F#5") + " D#5:12",
+]
+MARCH_CLOSE = dotted("G5 F#5 E5 F#5") + " G5:12"        # the close of the movement
+MARCH_CHORDS = ["G Em", "D Em"] * 2 + ["C D7", "G Em", "B7 Em", "Am D"] + ["G Em", "D Em"] * 2 + \
+    ["C D7", "D7 G", "C D7", "Em B7"]
+
+# Dance of the Sugar Plum Fairy, E minor, 2/4, 16 steps a bar. Sixteen bars.
+SUGAR_1 = ["G5:2 E5:2 G5:4 F#5:4 D#5:4", "E5:4 D5:2 D5:2 D5:4 C#5:2 C#5:2", "C#5:4 C5:2 C5:2 C5:4 B4:2 E5:2"]
+SUGAR = SUGAR_1 + [
+    "C5:2 E5:2 B4:4 E4 D4 C4 B3 A#3:4",
+    "G4:2 E4:2 G4:4 F#4:4 C5:4", "B4:4 G5:2 G5:2 G5:4 F#5:2 F#5:2", "F#5:4 E5:2 E5:2 E5:4 D#5:2 F#5:2",
+    "E5:2 F#5:2 D#5:4 B3 A3 G3 F#3 E3:4",
+] + SUGAR_1 + [
+    "C5:2 E5:2 B4:4 G4 F#4 E4 D4 C#4:4",
+    "E5:2 C#5:2 E5:4 D#5:8", "D5:2 B4:2 D5:4 C#5:8", "C5:2 A4:2 C5:4 B4:8", "B4 D#5 B5:2 E5:12",
+]
+SUGAR_CHORDS = ["Em B7", "Em E7", "Am Am", "B7 F#7", "Em D7", "G Em", "Em Em Em B7", "B7 Em", "Em B7", "Em E7", "Am Am", "B7 A7",
+                "A7 B7", "Bm F#7", "Am B7", "B7 Em"]
+
+# Russian Dance (Trepak), G major, 2/4, 8 steps a bar. Bars 1-16 and the middle, 33-48.
+TREPAK_1 = [
+    "G5:2 G5 F#5 G5:2 G5:2", "E5:2 D5:2 C5:2 E5:2", "D5:2 D5 C#5 D5:2 D5:2", "B4:2 A4:2 G4:2 B4 D5",
+    "A4:2 A4 D5 G4:2 G4 D5", "F#4:2 F#4 D5 A4:2 A4 D5",
+]
+TREPAK = TREPAK_1 + ["B4:2 B4 D5 G4:2 G4 D5", "A4:2 G4:2 A4 D5 E5 F#5"] + TREPAK_1 + ["B4:2 B4 D5 A4:2 A4 D5"]
+TREPAK_LAST = ["G4:2 E4:2 G4:4", "G4:2 E4:2 G4 D5 E5 F#5"]      # bar 32, and 16 with its upbeat
+TREPAK_CHORDS = ["G", "C", "G", "G", "D7 G", "D7", "G", "D7", "G", "C", "G", "G", "D7 G", "D7", "G D7", "G"]
+TREPAK_MID = [
+    "D5:3 C#5 D5:2 C5:2", "B4:4 E4:4", "A4:3 G#4 A4:2 G4:2", "F#4:4 B3:4",
+    "E4:2 E4 D4 F#4:2 F#4 E4", "G4:2 G4 F#4 G#4:2 G#4 E4", "A4 B4 C#5 D5 E5 Eb5 E5 F5", "F#5:2 F#5 D5 A4:4",
+    "D5:2 D5 C#5 D5:2 C5:2", "B4:4 E4:4", "A4:2 A4 G#4 A4:2 G4:2", "F#4:4 B3:4",
+    "E4:2 E4 D4 F#4:2 F#4 E4", "G4:2 G4 F#4 G#4:2 G#4 F#4", "A4:2 A4 G4 B4:2 B4 A4", "C#5:2 C#5 B4 D5:2 D4:2",
+]
+TREPAK_MID_CHORDS = ["G", "Em", "Am", "B7", "C D", "Em E7", "A7", "D", "G", "Em", "Am", "B7", "C D", "Em E7", "D G", "A7 D"]
+
+# Dance of the Reed Flutes, D major, 2/4, 16 steps a bar. Bars 1-24.
+REEDS_1 = ["D5:2 C#5:2 D5:2 C#5:2 D5:4 C#5:4", "E5:4 D5 F#5 A5 D6 F#6:8", "G6:2 F#6:2 G6:2 F#6:2 E6:2 D6:2 A5:2 F#5:2",
+           "D5:7 D6 C#6:8", "B5:2 B4:2 B4:2 B4 C#5 B4:4 A4:4"]
+REEDS = REEDS_1 + [
+    REEDS_1[4], "D6:2 D5:2 D5:2 D5:2 D5:2 C#5:2 E5:2 D5:2", "D5:2 C#5:2 B4:2 A4:2 G6:4 E6 C#6 G5 E5",
+] + REEDS_1 + [
+    "D6:2 D5:2 D5:2 D5 E5 D5:4 C#5:4", "F#6:2 F#5:2 F#5:2 F#5:2 F#5:2 E5:2 F#5:2 E5:2",
+    "A5:2 G#5:2 A5:2 G#5:2 B5:2 A5:2 B5:2 A5:2", "G5:12 E5:4", "C5:4 C#5:4 F#5:6 E5:2", "E5:12 C#5:4",
+    "A4:4 B4:4 D5:6 C#5:2", "C#5:16", "A4:8 E4:8", "A4:2 B4:2 C5:2 C#5:2 A4:2 B4:2 C5:2 C#5:2",
+    "E6 D6 C#6 B5 A5 G5 F#5 E5 E5 D5 C#5 B4 A4 G4 F#4 E4",
+]
+REEDS_CHORDS = ["D", "D", "Em D", "D A7", "Em Em Em A7", "Em Em Em A7", "D", "D A7", "D", "D", "Em D", "D A7", "Em Em Em A7",
+                "D D D A7", "F#m", "A E7", "A7", "A7", "A", "A7", "A", "A", "A", "A7"]
+
+# The same dance's middle section, the brass in F sharp minor (bars 41-56), at 8
+# steps a bar: the Mouse King's march. Bars 49-56 are 41-48 an octave up.
+KING = [
+    "F#4 F#4 F#4 G#4 A4 A4 A4 B4", "C#5 C#5 C#5 D5 C#5 C#5 C#5 B4", "A4 A4 A4 B4 A4 A4 A4 G#4",
+    "F#4 F#4 F#4 G#4 F#4 F#4 F#4 G#4", "F#4 F#4 F#4 G#4 A4 A4 A4 B4", "C#5 C#5 C#5 D5 C#5 C#5 C#5 B4",
+    "A4 A4 A4 B4 A4 A4 A4 G#4", "F#4 F#4 F#4 G#4 F#4 A4 C#5 F5",
+]
+KING_CHORDS = ["F#m", "C#7", "F#m", "F#m", "F#m", "C#7", "F#m", "F#m C#7"]
+
+# Waltz of the Flowers, D major, 3/4, 6 steps a bar: the horns' theme with the
+# clarinet's answer (bars 1-32) and the strings' theme (33-48).
+WALTZ_1 = ["A4:2 D5:2 F#5:2", "G5:6", "F#5:6", ".:6", "A4:2 D5:2 F#5:2", "G5:2 F#5:4", "A5:4 D5:2"]
+WALTZ = WALTZ_1 + [
+    ".:2 A4 B4 C#5 D5", "Eb5 F#5 Eb5 F#5 E5:2", ".:2 C5 D5 Eb5 E5", "F#5 A5 F#5 A5 G5:2", ".:2 E5 F#5 G5 A5",
+    "Bb5 C#6 B5 Bb5 B5 C#6", "E6 D6 C#6 D6 B5 G5", "F#5:4 E5:2", ".:1 Eb5 D5 C#5 B4 Bb4",
+] + WALTZ_1 + [
+    ".:2 D4 E4 F#4 G#4", "A4 B4 G#4 B4 A4:2", ".:2 F#4 G#4 A4 B4", "C#5 D5 C5 D5 C#5:2", ".:2 C5 C#5 Eb5 F5",
+    "F#5 G#5 A5 F5 G#5 F#5", "A5 F5 G#5 F#5 A5 F#5", "A5 F#5 A5 F#5 A5 F5", "F#5 A4 B4 C#5 D5 E5",
+]
+WALTZ_CHORDS = ["D", "A7", "D", "D", "D", "A7", "D", "D", "B7", "Em", "D7", "G", "G", "Em", "D A7 A7", "A7",
+                "D", "A7", "D", "D", "D", "A7", "D", "D", "A", "A", "A", "C#7", "F#m", "F#m", "F#m", "A7"]
+WALTZ_B = [
+    "F#5:4 C#5:2", "E5:4 B4:2", "D5:4 G4:2", "C#6:2 C6:2 C#6:2", "G5:4 D5:2", "F#5:4 C#5:2", "E5:4 A4:2",
+    "D6:2 C#6:2 D6:2", "F#5:4 C#5:2", "E5:4 B4:2", "D5:4 G4:2", "C#6:2 C6:2 C#6:2", "G5:4 D5:2", "G5:4 Eb5:2",
+    "G5:4 E5:2", "A5 A4 B4 C#5 D5 E5",
+]
+WALTZ_B_CHORDS = ["D", "Em", "G", "A7", "G", "D", "A7", "D", "D", "Em", "G", "A7", "G", "Eb", "Em", "A7"]
+
+# Chinese Dance (Tea), B flat major, 4/4, 32 steps a bar: the flute's phrases and
+# the strings' pizzicato answers, bars 3-18 with their upbeats.
+TEA_RUN = "Bb5:2 C6 D6 Eb6 F6 G6 A6"
+TEA_FALL = "G6:2 F6 Eb6 D6:2 C6 Bb5"
+TEA_1 = ["Bb6:8 A6:4 G6:4 " + "F6 G6 " * 7 + "E6 F6", "G6:8 F6:9 D6:2 Bb5 F5:2 D5:2 Bb4:4 Bb5:4",
+         "C5:4 C6:4 A4:4 A5:4 F4:4 F5:4 C5:4 C6:4"]
+TEA_2 = ["A5:8 G5:4 A5:4 F5 G5 F5 G5 F5 G5 E5 F5 G5:4 A5:4",
+         "Bb5:8 Bb4:9 D5:2 F5 Bb5:2 D6:2 F6:4 F5:4", "G4:4 G5:4 G#4:4 G#5:4 A4:4 A5:4 D5:4 D6:4"]
+TEA = TEA_1 + ["D5:4 D6:4 Bb4:4 Bb5:4 F4:4 F5:4 " + TEA_RUN] + TEA_1 + ["D5:4 D6:4 Bb4:4 Bb5:4 F4:4 F5:4 " + TEA_FALL] + \
+    TEA_2 + ["C5:4 C6:4 Bb4:4 Bb5:4 F4:4 F5:4 " + TEA_FALL] + \
+    TEA_2 + ["C5:4 C6:4 Bb4:4 Bb5:4 F4:4 F5:4 " + TEA_RUN]
+TEA_CHORDS = ["Bb", "Bb", "F7", "Bb"] * 2 + ["F7", "Bb", "Eb Eb F7 Bb", "F7 Bb Bb Bb"] * 2
+
+
+# ---- arranging ---------------------------------------------------------------------
+class Score:
+    """A melody over chords: `beat` steps a beat, `size` steps a bar."""
+
+    def __init__(self, tune, chords, beat, size):
+        self.tune, self.beat, self.size = tune, beat, size
+        self.chord = []                         # the chord name of every step
+        for c in chords:
+            names = c.split()
+            assert size % len(names) == 0, c
+            for n in names:
+                self.chord += [n] * (size // len(names))
+        assert len(self.chord) == len(tune), (len(self.chord), len(tune))
+        self.n = len(tune)
+
+    def __add__(self, other):
+        s = Score([], [], self.beat, self.size)
+        s.tune, s.chord = self.tune + other.tune, self.chord + other.chord
+        s.n = len(s.tune)
+        return s
+
+    def spans(self):
+        """(start, length, chord) wherever the harmony changes."""
+        out = []
+        for i, c in enumerate(self.chord):
+            if i and c == self.chord[i - 1]:
+                out[-1][1] += 1
+            else:
+                out.append([i, 1, c])
+        return out
+
+    def second(self, low=3):
+        """A second voice under the melody: the nearest chord note at least a third below."""
+        out = []
+        for v, name in zip(self.tune, self.chord):
+            if v >= 12:
+                root, tones = CHORDS[name]
+                v -= low
+                while (v - root) % 12 not in tones:
+                    v -= 1
+            out.append(v)
+        return out
+
+    def pad(self, which, start):
+        """One long note a chord, moving as little as it can from chord to chord."""
+        out, last = [HOLD] * self.n, start
+        for at, _, name in self.spans():
+            root, tones = CHORDS[name]
+            pool = [root + tones[(which + k) % len(tones)] for k in ((0, 1) if len(tones) == 4 else (0,))]
+            pool += [root + t for t in tones]
+            best = min((m for m in range(start - 7, start + 8) if (m - root) % 12 in [(p - root) % 12 for p in pool]),
+                       key=lambda m: (abs(m - last), m))
+            if best != last or at == 0:
+                out[at] = best
+            last = best
+        return out
+
+    def low_root(self, i, low=36):
+        r = low + CHORDS[self.chord[i]][0]
+        return r - 12 if r > low + 7 else r
+
+    def bass(self, style, low=36):
+        out = [HOLD] * self.n
+        half = max(1, self.beat // 2)
+        for i in range(0, self.n, self.beat):
+            r, k = self.low_root(i, low), i // self.beat
+            if style == "waltz":
+                if i % self.size == 0:
+                    out[i] = r
+                    out[i + self.beat + half] = OFF
+            elif style == "battle":             # eighths, the octave on the off beat
+                out[i], out[i + half] = r, r + 12 if k % 2 == 0 else r + 7
+            else:                               # root and fifth, staccato
+                changed = i == 0 or self.chord[i] != self.chord[i - self.beat]
+                out[i] = r if changed or k % 2 == 0 else r + 7
+                out[i + half] = OFF
+        return out
+
+    def drone(self, root):
+        """The bassoons' unbroken B flat and F of the Chinese Dance."""
+        half = self.beat // 2
+        return ([root] + [HOLD] * (half - 1) + [root + 7] + [HOLD] * (half - 1)) * (self.n // self.beat)
+
+    def stabs(self, which, base=60):
+        """The accompanying chords: off the beat, or on two and three of a waltz."""
+        out = [HOLD] * self.n
+        half = max(1, self.beat // 2)
+        for i in range(0, self.n, self.beat):
+            root, tones = CHORDS[self.chord[i]]
+            note = base + (root + tones[which % len(tones)]) % 12
+            if self.size == 3 * self.beat:
+                if i % self.size:
+                    out[i], out[i + half] = note, OFF
+            else:
+                out[i + half] = note
+                if half > 1:
+                    out[i + half + max(1, half // 2)] = OFF
+        return out
+
+    def arpeggio(self, every, base=60, wave=True):
+        out = [HOLD] * self.n
+        for k, i in enumerate(range(0, self.n, every)):
+            root, tones = CHORDS[self.chord[i]]
+            scale = sorted(base + (root + t) % 12 for t in tones)
+            scale.append(scale[0] + 12)
+            order = list(range(len(scale))) + (list(range(len(scale) - 2, 0, -1)) if wave else [])
+            out[i] = scale[order[k % len(order)]]
+        return out
+
+    def drums(self, beat, fill=None, section=8):
+        """A bar of drums repeated, a fill every fourth bar, a crash at each section."""
+        b, f = notes(beat), notes(fill or beat)
+        assert len(b) == len(f) == self.size, (len(b), len(f), self.size)
+        out = []
+        for i in range(self.n // self.size):
+            d = list(f if i % 4 == 3 else b)
+            if i % section == 0 and fill:
+                d[0] = CRASH
+            out += d
+        return out
+
+
+def only(part, *spans):
+    """The part inside these fractions of the song, and silence elsewhere."""
+    n = len(part)
+    out = [HOLD] * n
+    for a, b in spans:
+        a, b = round(a * n), round(b * n)
+        out[a:b] = part[a:b]
+        if b < n:
+            out[b] = OFF
+    if out[0] == HOLD:
+        out[0] = OFF
     return out
-
-
-def bass_part(chords, style, low=36):
-    """bass_line for every bar, with a leading note into each new root."""
-    out = [bass_line(c, style, low) for c in chords]
-    if style == "march":
-        for i, bar in enumerate(out):
-            nxt = out[(i + 1) % len(out)][0]
-            if nxt != bar[0]:
-                bar[14], bar[15] = nxt - 1 if nxt > bar[8] else nxt + 1, HOLD
-    return out
-
-
-def bass_line(chords, style="march", low=36):
-    """One pattern of bass from two chords (one per half bar)."""
-    out = []
-    for name in chords:
-        root, tones = CHORDS[name]
-        r = low + root
-        if r > low + 7:
-            r -= 12
-        fifth = r + 7
-        if style == "march":
-            out += [r, HOLD, OFF, HOLD, fifth, HOLD, OFF, HOLD]
-        elif style == "pizz":
-            out += [r, OFF, HOLD, HOLD, fifth, OFF, HOLD, HOLD]
-        elif style == "walk":
-            out += [r, HOLD, r + 12, OFF, fifth, HOLD, r + tones[1], OFF]
-        elif style == "boss":
-            out += [r, r, r + 12, r, r, r + 12, fifth, r]
-    return out
-
-
-def arp_line(chords, base=60, kind="up"):
-    out = []
-    for name in chords:
-        root, tones = CHORDS[name]
-        notes = [base + ((root + t) % 12) for t in tones]
-        notes.sort()
-        notes = (notes * 3)[:8] if kind == "up" else (notes[::-1] * 3)[:8]
-        if kind == "chord":   # off-beat chord stabs
-            out += [OFF, HOLD, notes[0], OFF, OFF, HOLD, notes[1], OFF]
-        else:
-            out += notes
-    return out
-
-
-def chord_note(chords, which, base=60):
-    out = []
-    for name in chords:
-        root, tones = CHORDS[name]
-        n = base + ((root + tones[which % len(tones)]) % 12)
-        out += [n] + [HOLD] * 7
-    return out
-
-
-DRUMS = {
-    "drive": "k:2 h h s:2 h k k:2 h h s:2 h h",
-    "drive_fill": "k:2 h h s:2 h k s s k s s s s s",
-    "king1": "k:4 h:4 k:4 h:2 h:2",
-    "king2": "k:2 h:2 s:2 h:2 k:2 h:2 s:2 h:2",
-    "swans": "k:8 h:4 h:4",
-    "march": "k:2 h:2 s:2 h:2 k:2 h:2 s:2 h h",
-    "march_fill": "k:2 h:2 s:2 h:2 k s s s s:2 s s",
-    "sugar": "k:4 h:2 h:2 s:4 h:2 h:2",
-    "sugar_soft": "h:4 h:4 h:4 h:2 h:2",
-    "boss": "k h s h k k s h k h s h k k s s",
-    "none": "-:16",
-    "crash": "x:4 k:2 h:2 s:4 h:2 h:2",
-}
 
 
 class Songbook:
     def __init__(self):
-        self.patterns = []
-        self.index = {}
-        self.songs = []
+        self.patterns, self.index, self.data = [], {}, []
+        self.offsets, self.songs = {}, []
 
     def pat(self, steps):
         """The number of a pattern and its transposition: a bar that is another
         one moved up or down is stored once."""
-        notes = [v for v in steps if v >= 12]
-        base = notes[0] if notes else 0
-        key = tuple(v - base + 200 if v >= 12 else v for v in steps)
-        if key not in self.index:
-            self.index[key] = (len(self.patterns), base)
-            self.patterns.append(list(steps))
-            assert len(self.patterns) <= 1024
-        n, first = self.index[key]
-        if not -32 <= base - first < 32:
-            raise SystemExit('a pattern is transposed too far')
-        return n, base - first
+        first = next((v for v in steps if v >= 12), 0)
+        key = tuple(v - first + 200 if v >= 12 else v for v in steps)
+        found = self.index.setdefault(key, [])
+        for n, base in found:
+            if -32 <= first - base < 32:
+                return n, first - base
+        found.append((len(self.patterns), first))
+        self.patterns.append(list(steps))
+        assert len(self.patterns) <= 1024
+        return len(self.patterns) - 1, 0
 
-    def song(self, name, fps, loop, voices):
-        """voices: list of dicts with inst, vol, pan, swing, sweep, bars: [steps,...]."""
-        """fps: half ticks (1/60 s) per sixteenth note."""
-        bars = len(voices[0]["bars"])
+    def score(self, name, beat, loop, voices):
+        """Store one arrangement; voice 6 may be an echo of voice 0 (no part of its own)."""
+        n = len(voices[0]["part"])
+        assert n % STEPS == 0 and n // STEPS < 256, (name, n)
+        self.offsets[name] = len(self.data)
+        self.data += [beat, n // STEPS, len(voices), 1 if loop else 0]
         for v in voices:
-            assert len(v["bars"]) == bars, (name, len(v["bars"]), bars)
-        data = [fps, bars, len(voices), 1 if loop else 0]
-        for v in voices:
-            data += [v["inst"], v.get("vol", 200), v.get("pan", 0) & 255, v.get("swing", 0), v.get("sweep", 1),
-                     v.get("accent", 0), 0]
-            for steps in v["bars"]:
-                n, k = self.pat(steps)
-                data += [n & 255, (n >> 8) << 6 | (k & 63)]     # number: 10 bits, transposition: 6
-        self.songs.append((name, data))
+            self.data += [v["inst"], v["vol"], v["pan"] & 255, v["swing"], v["sweep"], v["accent"], v["echo"]]
+            if v["echo"]:
+                continue
+            assert len(v["part"]) == n, (name, len(v["part"]), n)
+            for i in range(0, n, STEPS):
+                p, k = self.pat(v["part"][i:i + STEPS])
+                self.data += [p & 255, (p >> 8) << 6 | (k & 63)]    # number: 10 bits, transposition: 6
+
+    def song(self, name, score, speed, key=0, lead=None, lead_key=0, mute=()):
+        """A song is an arrangement at a speed (sixtieths of a second a step), in a
+        key, with its own lead instrument, and with some voices silent."""
+        self.songs.append((name, [self.offsets[score] & 255, self.offsets[score] >> 8, speed, key & 255,
+                                  255 if lead is None else INST[lead], lead_key & 255, sum(1 << v for v in mute)]))
 
 
-def voice(inst, bars, vol=200, pan=0, swing=0, sweep=1, accent=0):
-    """accent 0..8: how much softer the notes off the beat are."""
-    return dict(inst=INST[inst], bars=bars, vol=vol, pan=pan, swing=swing, sweep=sweep, accent=accent)
+def voice(inst, part, vol=200, pan=0, swing=0, sweep=1, accent=0, echo=0):
+    """accent 0..8: how much softer the notes off the beat are; echo: steps behind voice 0."""
+    return dict(inst=INST[inst], part=part, vol=vol, pan=pan, swing=swing, sweep=sweep, accent=accent, echo=echo)
 
 
-def march_song(book, name, fps, key=0, full=True, lead="lead_a", brass=True):
-    A = [transpose(line(m), key) for m in MARCH]
-    end = transpose(line(MARCH_END), key)
-    mid = [transpose(line(m), key) for m in MARCH_MID]
-    form_mel = A + mid + A[:7] + [end]
-    form_ch = MARCH_CHORDS + MARCH_MID_CHORDS + MARCH_CHORDS[:7] + [("G", "G")]
-    chords = [tuple(transpose_chord(c, key) for c in p) for p in form_ch]
-    bars = len(form_mel)
-    second = harmony(form_mel, chords)
-    voices = [
-        voice(lead, form_mel, vol=170, pan=-8, sweep=3, accent=3),
-        voice("pizz", [arp_line(c, 60, "chord") for c in chords], vol=125, pan=30, accent=2),
-        voice("bass", bass_part(chords, "march"), vol=190),
-        voice("kick", drums(bars, "march", "march_fill"), vol=190),
-        voice("strings", [chord_note(c, 1, 60) for c in chords], vol=80, pan=-34),
-        # the fanfares in the brass, the runs doubled by the celesta
-        voice("brass" if brass else "reed", [second[i] if i % 8 in (0, 1, 4, 5) or 8 <= i < 12 else octave(m, 1)
-                                             for i, m in enumerate(form_mel)], vol=88, pan=22, accent=3),
-        voice("celesta", echo(form_mel), vol=62, pan=44),
-        voice("pad", [chord_note(c, 2, 55) for c in chords], vol=78, pan=-20),
-    ]
-    book.song(name, fps, True, voices)
+def echo(inst, steps, vol, pan=42):
+    return voice(inst, None, vol=vol, pan=pan, echo=steps)
 
 
-def transpose_chord(name, k):
-    if k == 0:
-        return name
-    root, tones = CHORDS[name]
-    new_root = (root + k) % 12
-    for n, (r, t) in CHORDS.items():
-        if r == new_root and t == tones:
-            return n
-    raise SystemExit(f"no chord for {name}+{k}")
+SCORES = {}
 
 
-def sugar_song(book, name, fps, key=0, lead="celesta", octv=0, beat="sugar", bass="pizz"):
-    mel = [octave(transpose(line(m), key), octv) for m in SUGAR]
-    chords = [tuple(transpose_chord(c, key) for c in p) for p in SUGAR_CHORDS]
-    form = list(range(8)) + [0, 1, 2, 3, 6, 7, 4, 5]
-    tune = [mel[i] for i in form]
-    ch = [chords[i] for i in form]
-    second = harmony(tune, ch)
-    boss = bass == "boss"
-    voices = [
-        voice(lead, tune, vol=235 if lead == "celesta" else 165, pan=-6, swing=8, accent=2),
-        voice("pizz", [arp_line(c, 64, "up") for c in ch], vol=70, pan=32, accent=4),
-        voice("bass" if boss else "pizz", [bass_line(c, bass, 36 if boss else 40) for c in ch], vol=185),
-        voice("kick", drums(len(form), beat, "drive_fill" if boss else beat), vol=175 if boss else 120),
-        voice("strings", [chord_note(c, 1, 55) for c in ch], vol=84, pan=-28),
-        # the second time, a flute sings underneath
-        voice("brass" if boss else "flute", [second[k] if k % 8 >= 4 else [OFF] + [HOLD] * 15 for k in range(len(form))],
-              vol=100, pan=-30, accent=2),
-        voice("harp", echo(tune), vol=80, pan=42),
-        voice("pad", [chord_note(c, 2, 60) for c in ch], vol=70, pan=22),
-    ]
-    book.song(name, fps, True, voices)
+def march(book):
+    A = Score(bars(MARCH, 24), MARCH_CHORDS, 6, 24)
+    B = Score(bars(MARCH[:-1] + [MARCH_CLOSE], 24), MARCH_CHORDS[:-1] + ["D7 G"], 6, 24)
+    s = SCORES["march"] = A + B
+    second = s.second()
+    # the winds answer in octaves the second time
+    octaves = second[:s.n // 2] + transpose(s.tune, 12)[s.n // 2:]
+    book.score("march", 6, True, [
+        voice("lead_a", s.tune, vol=170, pan=-8, sweep=3, accent=2),
+        voice("pizz", s.stabs(1), vol=125, pan=30),
+        voice("bass", s.bass("march"), vol=190),
+        voice("kick", s.drums("k:6 h:6 s:6 h:6", "k:6 s:2 s:2 s:2 s:6 s:3 s:3"), vol=175),
+        voice("strings", s.pad(1, 64), vol=84, pan=-34),
+        voice("brass", second, vol=105, pan=20, accent=2),
+        echo("celesta", 4, 62),
+        voice("celesta", only(octaves, (.5, 1)), vol=100, pan=-20, accent=2),
+    ])
 
 
-def jingle(book, name, fps, mel, chords, loop=False, beat=None):
-    tune = [line(m) for m in mel]
-    voices = [
-        voice("lead_a", tune, vol=170, sweep=3, accent=2),
-        voice("brass", harmony(tune, chords), vol=110, pan=20),
-        voice("bass", [bass_line(c, "march") for c in chords], vol=190),
-        voice("kick", [line(d) for d in beat], vol=185),
-        voice("strings", [chord_note(c, 1, 60) for c in chords], vol=90, pan=-24),
-        voice("celesta", [octave(m, 1) for m in tune], vol=90, pan=30),
-        voice("pad", [chord_note(c, 2, 55) for c in chords], vol=80, pan=-10),
-    ]
-    book.song(name, fps, loop, voices)
+def sugar(book):
+    A = Score(bars(SUGAR, 16), SUGAR_CHORDS, 8, 16)
+    s = SCORES["sugar"] = A + A
+    book.score("sugar", 8, True, [
+        voice("celesta", s.tune, vol=235, pan=-6, swing=8, accent=1),
+        voice("pizz", s.stabs(1), vol=105, pan=30),
+        voice("pizz", s.bass("march", 40), vol=185),
+        voice("kick", s.drums("h:8 h:4 h:4"), vol=70),
+        voice("strings", s.pad(2, 59), vol=84, pan=-28),
+        voice("flute", only(s.second(), (.5, 1)), vol=100, pan=-30, accent=1),
+        echo("harp", 6, 80),
+        voice("pad", s.pad(1, 66), vol=70, pan=22),
+    ])
+    s = A
+    book.score("boss", 8, True, [               # Dame Mouserinks: the same dance, furious
+        voice("lead_c", s.tune, vol=165, pan=-6, accent=2),
+        voice("pizz", s.stabs(1), vol=125, pan=30),
+        voice("bass", s.bass("battle"), vol=190),
+        voice("kick", s.drums("k:4 h:2 h:2 s:4 k:2 h:2", "k:4 s:2 k:2 s:2 s:2 s:2 s:2"), vol=185),
+        voice("strings", s.pad(2, 59), vol=90, pan=-28),
+        voice("brass", s.second(), vol=105, pan=20, accent=2),
+        echo("harp", 6, 76),
+        voice("pad", s.pad(1, 66), vol=72, pan=-14),
+    ])
 
 
-def trepak_song(book, name, fps, key=0, lead="lead_a", beat="drive"):
-    mel = [transpose(line(m), key) for m in TREPAK]
-    form = list(range(8)) * 2
-    ch = [tuple(transpose_chord(c, key) for c in TREPAK_CHORDS[i]) for i in form]
-    tune = [mel[i] for i in form]
-    second = harmony(tune, ch)
-    voices = [
-        voice(lead, tune, vol=165, pan=-8, sweep=3 if lead.startswith("lead") else 1, accent=3),
-        voice("balalaika", [arp_line(c, 60, "chord") for c in ch], vol=130, pan=32, accent=2),
-        voice("bass", bass_part(ch, "march"), vol=190),
-        voice("kick", drums(len(form), beat, "drive_fill"), vol=190),
-        voice("balalaika", [second[k] if k >= 8 else octave(tune[k], -1) for k in range(16)], vol=105, pan=-34, swing=10,
-              accent=3),
-        voice("strings", [chord_note(c, 1, 60) for c in ch], vol=76, pan=-20),
-        voice("celesta", echo([octave(m, 1) if k >= 8 else m for k, m in enumerate(tune)], 2), vol=60, pan=44),
-        voice("pad", [chord_note(c, 2, 55) for c in ch], vol=74, pan=18),
-    ]
-    book.song(name, fps, True, voices)
+def trepak(book):
+    first = Score(bars(TREPAK + TREPAK_LAST[:1], 8), TREPAK_CHORDS, 4, 8)
+    again = Score(bars(TREPAK + TREPAK_LAST[1:], 8), TREPAK_CHORDS, 4, 8)
+    mid = Score(bars(TREPAK_MID, 8), TREPAK_MID_CHORDS, 4, 8)
+    s = SCORES["trepak"] = again + first + mid
+    high = transpose(s.tune, 12)
+    book.score("trepak", 4, True, [
+        voice("lead_a", s.tune, vol=165, pan=-8, sweep=3, accent=3),
+        voice("balalaika", s.stabs(1), vol=135, pan=32),
+        voice("bass", s.bass("march"), vol=190),
+        voice("kick", s.drums("k:2 h h s:2 h h", "k:2 s s s s s s"), vol=185),
+        voice("balalaika", s.second(), vol=115, pan=-34, swing=10, accent=3),
+        voice("strings", s.pad(1, 64), vol=80, pan=-20),
+        echo("harp", 2, 60),
+        voice("celesta", only(high, (1 / 3, 2 / 3)), vol=100, pan=20, accent=3),
+    ])
 
 
-def reeds_song(book, name, fps):
-    mel = [line(m) for m in REEDS]
-    form = [0, 1, 2, 3, 0, 1, 2, 3]
-    ch = [REEDS_CHORDS[i] for i in form]
-    tune = [mel[i] for i in form]
-    voices = [
-        voice("reed", tune, vol=170, pan=-12, swing=6, accent=3),
-        voice("pizz", [bass_line(c, "pizz", 40) for c in ch], vol=170, pan=10),
-        voice("harp", [arp_line(c, 60, "up") for c in ch], vol=90, pan=30, accent=4),
-        voice("kick", drums(8, "sugar_soft", "sugar"), vol=110),
-        voice("reed", harmony(tune, ch), vol=105, pan=30, accent=3),      # the flutes in thirds
-        voice("strings", [chord_note(c, 1, 62) for c in ch], vol=76, pan=-32),
-        voice("celesta", echo(tune), vol=60, pan=44),
-        voice("pad", [chord_note(c, 0, 50) for c in ch], vol=84, pan=-10),
-    ]
-    book.song(name, fps, True, voices)
+def reeds(book):
+    s = SCORES["reeds"] = Score(bars(REEDS, 16), REEDS_CHORDS, 8, 16)
+    book.score("reeds", 8, True, [
+        voice("reed", s.tune, vol=170, pan=-12, accent=2),
+        voice("pizz", s.stabs(1), vol=100, pan=26),
+        voice("pizz", s.bass("march", 40), vol=170, pan=8),
+        voice("kick", s.drums("h:8 h:4 h:4"), vol=75),
+        voice("reed", s.second(), vol=108, pan=30, accent=2),       # the flutes in thirds
+        voice("strings", s.pad(1, 64), vol=78, pan=-32),
+        echo("celesta", 6, 60),
+        voice("pad", s.pad(0, 54), vol=80, pan=-10),
+    ])
 
 
-def king_song(book, name, fps):
-    """The battle with the Mouse King: the theme creeps in low, is answered, and
-    returns with the whole orchestra. The cartridge speeds it up phase by phase."""
-    A, B = [line(m) for m in KING_A], [line(m) for m in KING_B]
-    tune = [octave(m, -1) for m in A] + A + B + B + [octave(m, 1) for m in A] * 2
-    ch = KING_A_CHORDS * 2 + KING_B_CHORDS * 2 + KING_A_CHORDS * 2
-    n = len(tune)
-    # the bass keeps the drone of each half: B under the theme, F sharp under the answer
-    drone = [("F#", "F#") if 8 <= i < 16 else ("Bm", "Bm") for i in range(n)]
-    beat = (drums(8, "king1", "king2") + drums(8, "king2", "march_fill") + drums(8, "drive", "drive_fill", 4))
-    run = [arp_line(c, 72, "up") for c in ch]
-    voices = [
-        voice("lead_c", tune, vol=165, pan=-6, sweep=1, accent=2),
-        voice("pizz", [arp_line(c, 60, "chord") for c in ch], vol=135, pan=30),
-        voice("bass", [bass_line(c, "march" if i < 8 else "boss", 36) for i, c in enumerate(drone)], vol=195),
-        voice("kick", beat, vol=200),
-        voice("strings", [chord_note(c, 0, 48) for c in ch], vol=95, pan=-30),
-        voice("brass", [octave(m, 1) if i < 8 else octave(m, -1) for i, m in enumerate(tune)], vol=110, pan=18, accent=2),
-        voice("harp", [run[i] if i >= 16 else e for i, e in enumerate(echo(tune, 2))], vol=70, pan=44, accent=4),
-        voice("pad", [chord_note(c, 1, 55) for c in ch], vol=84, pan=-16),
-    ]
-    book.song(name, fps, True, voices)
+def waltz(book):
+    A = Score(bars(WALTZ, 6), WALTZ_CHORDS, 2, 6)
+    B = Score(bars(WALTZ_B, 6), WALTZ_B_CHORDS, 2, 6)
+    s = SCORES["waltz"] = A + B
+    book.score("waltz", 2, True, [
+        voice("strings", s.tune, vol=190, pan=-8, accent=0),
+        voice("pizz", s.stabs(1), vol=110, pan=28),
+        voice("bass", s.bass("waltz"), vol=180),
+        voice("kick", s.drums("k:2 h:2 h:2"), vol=95),
+        voice("harp", s.arpeggio(1, 60), vol=92, pan=34, accent=2),
+        voice("flute", only(s.second(), (1 / 3, 1)), vol=105, pan=-28),
+        echo("celesta", 1, 74),
+        voice("pad", s.pad(2, 57), vol=84, pan=-14),
+    ])
 
 
-def mouseolia_song(book, name, fps):
-    """The Mouse King's tune long before he appears, on tiptoe."""
-    A, B = [line(m) for m in KING_A], [line(m) for m in KING_B]
-    tune = [octave(m, -1) for m in A + B] + A + [octave(m, -1) for m in B]
-    ch = (KING_A_CHORDS + KING_B_CHORDS) * 2
-    voices = [
-        voice("pizz", tune, vol=190, pan=-12, accent=2),
-        voice("reed", [harmony(tune, ch)[i] if i >= 8 else [OFF] + [HOLD] * 15 for i in range(16)], vol=100, pan=26),
-        voice("bass", [bass_line(("F#", "F#") if i % 8 >= 4 else ("Bm", "Bm"), "pizz", 36) for i in range(16)], vol=165),
-        voice("kick", drums(16, "king1", "king1", 16), vol=125),
-        voice("strings", [chord_note(c, 0, 48) for c in ch], vol=80, pan=-30),
-        voice("celesta", [octave(m, 1) if 8 <= i < 12 else [OFF] + [HOLD] * 15 for i, m in enumerate(tune)], vol=90,
-              pan=34),
-        voice("harp", echo(tune), vol=84, pan=44),
-        voice("pad", [chord_note(c, 1, 55) for c in ch], vol=76, pan=16),
-    ]
-    book.song(name, fps, True, voices)
+def tea(book):
+    s = SCORES["tea"] = Score(bars(TEA, 32), TEA_CHORDS, 8, 32)
+    book.score("tea", 8, True, [
+        voice("flute", s.tune, vol=200, pan=-8, accent=1),
+        voice("pizz", s.stabs(1), vol=125, pan=28),
+        voice("reed", s.drone(46), vol=120, pan=-20),
+        voice("kick", s.drums("h:8 h:4 h:4 h:8 h:4 h:4"), vol=80),
+        voice("pizz", s.bass("march", 40), vol=150, pan=10),
+        voice("celesta", s.second(), vol=80, pan=30, accent=2),     # the glockenspiel
+        echo("harp", 6, 62),
+        voice("pad", s.pad(1, 62), vol=62, pan=14),
+    ])
 
 
-def swans_song(book, name, fps):
-    th, mid = [line(m) for m in SWANS], [line(m) for m in SWANS_MID]
-    tune = th + mid + th[:4] + th[4:]
-    ch = SWANS_CHORDS + SWANS_MID_CHORDS + SWANS_CHORDS
-    second = harmony(tune, ch)
-    voices = [
-        voice("reed", tune, vol=165, pan=-8, accent=1),
-        voice("harp", [arp_line(c, 60, "up") for c in ch], vol=125, pan=30, accent=3),
-        voice("bass", [chord_note(c, 0, 36) for c in ch], vol=165),
-        voice("kick", drums(20, "swans", "swans", 12), vol=95),
-        voice("strings", [chord_note(c, 1, 60) for c in ch], vol=90, pan=-32),
-        voice("brass", [second[i] if i >= 8 else [OFF] + [HOLD] * 15 for i in range(20)], vol=92, pan=20),
-        voice("flute", echo(tune, 4), vol=74, pan=42),
-        voice("pad", [chord_note(c, 2, 55) for c in ch], vol=84, pan=-14),
-    ]
-    book.song(name, fps, True, voices)
+def king(book):
+    A = Score(bars(KING, 8), KING_CHORDS, 4, 8)
+    low, high = transpose(A.tune, -12), Score(transpose(A.tune, 12), KING_CHORDS, 4, 8)
+    creep = Score(low, KING_CHORDS, 4, 8)
+    mid = Score(transpose(bars(TREPAK_MID[8:], 8), 2), ["A", "F#m", "Bm", "C#7", "D E", "F#m F#7", "E A", "B C#7"], 4, 8)
+    s = SCORES["king"] = creep + A + mid + high
+    n = s.n
+    kit = (creep.drums("k:4 h:2 h:2", "k:4 s:2 s:2") + A.drums("k:2 h:2 s:2 h:2", "k:2 s s s s s s") +
+           mid.drums("k:2 h h s:2 h h", "k:2 s s s s s s") + high.drums("k h s h k k s h", "k s s s s s s s", 4))
+    book.score("king", 4, True, [
+        voice("lead_c", s.tune, vol=165, pan=-6, accent=3),
+        voice("pizz", s.stabs(1), vol=135, pan=30),
+        voice("bass", s.bass("battle"), vol=195),
+        voice("kick", kit, vol=200),
+        voice("strings", s.pad(1, 57), vol=95, pan=-30),
+        voice("brass", transpose(s.second(), 12)[:n // 4] + s.second()[n // 4:3 * n // 4] + A.tune, vol=118, pan=18, accent=3),
+        echo("harp", 2, 70),
+        voice("pad", s.pad(0, 50), vol=88, pan=-16),
+    ])
 
 
-def tannenbaum_song(book, name, fps):
-    tune = [HOLD] * 0
-    for tok in TANNENBAUM.split():
-        tune += line(tok, int(tok.partition(":")[2]))
-    waltz_bass, stab1, stab2, beat, pads, arps = [], [], [], [], [[], []], []
-    for i, c in enumerate(TANNENBAUM_CHORDS):
-        halves = [(c, 12)] if c != "Am" or i == 5 else [("Am", 8), ("D7", 4)]
-        root, tones = CHORDS[halves[0][0]]
-        low = 36 + root if root <= 7 else 24 + root
-        last = halves[-1][0]
-        waltz_bass += [low if i % 2 == 0 or low < 36 + 5 else low - 5] + [HOLD] * 5 + [OFF] + [HOLD] * 5
-        lr, lt = CHORDS[last]
-        def near(r, t):
-            return 60 + (r + t) % 12
-        stab1 += [HOLD] * 4 + [near(root, tones[0]), HOLD, OFF, HOLD, near(lr, lt[0]), HOLD, OFF, HOLD]
-        stab2 += [HOLD] * 4 + [near(root, tones[1]), HOLD, OFF, HOLD, near(lr, lt[1]), HOLD, OFF, HOLD]
-        beat += line("k:4 h:2 h:2 h:4" if i % 4 != 3 else "k:4 s:4 s:2 s:2", 12)
-        for k in (0, 1):
-            pads[k] += [near(root, tones[k + 1])] + [HOLD] * 7 + ([near(lr, lt[k + 1])] if len(halves) > 1 else [HOLD]) + [HOLD] * 3
-        for j in range(12):
-            r, t = (root, tones) if j < 8 else (lr, lt)
-            arps.append(72 + (r + t[(j // 2) % 3]) % 12 if j % 2 == 0 else HOLD)
-    n = len(tune)
-    chords = [halve for c in TANNENBAUM_CHORDS for halve in [c]]
-    second = flat(harmony([tune[i * 12:i * 12 + 12] for i in range(12)],
-                          [(c,) if c != "Am" else ("Am", "Am", "D7") for c in chords]))
-    second[5 * 12:6 * 12] = harmony([tune[60:72]], [("Am",)])[0]
-    silent = [OFF] + [HOLD] * (n - 1)
-    two = lambda a, b: chunk(a + b)
-    e = flat(echo(chunk(tune)))
-    voices = [
-        voice("flute", two(tune, octave(tune, 0)), vol=190, pan=-8, accent=1),
-        voice("pizz", two(stab1, stab1), vol=110, pan=28),
-        voice("bass", two(waltz_bass, waltz_bass), vol=175),
-        voice("kick", two(beat, beat), vol=110),
-        voice("strings", two(pads[0], pads[0]), vol=84, pan=-32),
-        voice("celesta", two(silent, octave(tune, 1)), vol=120, pan=30),       # the music box, second time
-        voice("harp", two(e, arps), vol=76, pan=44),
-        voice("reed", two(stab2, second), vol=84, pan=-24),
-    ]
-    book.song(name, fps, True, voices)
+def jingles(book):
+    s = Score(bars(FANFARE[:2] + [MARCH_CLOSE, "G5:24"], 24), ["G Em", "D Em", "D7 G", "G"], 6, 24)
+    s.tune[72:] = [HOLD] * 24
+    book.score("clear", 6, False, [
+        voice("lead_a", s.tune, vol=170, sweep=3, accent=2),
+        voice("brass", s.second(), vol=115, pan=20),
+        voice("bass", s.bass("march")[:66] + [HOLD] * 30, vol=190),
+        voice("kick", notes("x:6 k:6 s:6 h:6 k:6 s:6 s:6 s:2 s:2 s:2 k:6 s:6 x:12 .:24"), vol=185),
+        voice("strings", s.pad(1, 64), vol=90, pan=-24),
+        voice("celesta", transpose(s.tune, 12), vol=90, pan=30),
+        voice("pad", s.pad(2, 57), vol=80, pan=-10),
+    ])
+    s = Score(bars(SUGAR[12:], 16), SUGAR_CHORDS[12:], 8, 16)     # the fairy's last bars
+    book.score("gameover", 8, False, [
+        voice("celesta", s.tune, vol=220, accent=1),
+        voice("reed", s.second(), vol=95, pan=20),
+        voice("pizz", s.bass("march", 40), vol=170),
+        voice("strings", s.pad(1, 64), vol=100, pan=-24),
+        voice("pad", s.pad(2, 57), vol=90, pan=-10),
+    ])
 
 
 def build_songs():
     book = Songbook()
-    # order is the cartridge's SONG_* enum
-    march_song(book, "title", 8)                                   # the March
-    march_song(book, "parlour", 7)                                 # chapters 1-2
-    sugar_song(book, "meadow", 10)                                 # the Sugar-candy Meadow
-    sugar_song(book, "rooftops", 11, lead="flute", octv=-1, beat="sugar_soft")
-    march_song(book, "bonbon", 6, key=2, lead="lead_b", brass=False)   # Bonbonstown, Confectionerbury: in A
-    sugar_song(book, "boss", 6, lead="lead_c", beat="boss", bass="boss")   # Dame Mouserinks
-    jingle(book, "clear", 8, ["D5:2 D5:1 D5:1 E5:2 E5:2 F#5:2 D5:2 E5:4", "G5:4 D5:2 B4:2 G5:8"],
-           [("G", "Em"), ("G", "G")], beat=["x:4 k:2 h:2 s:4 h:2 h:2", "x:8 -:8"])
-    jingle(book, "gameover", 14, ["E5 C#5 E5:2 D#5:4 D5 B4 D5:2 C#5:4", "C5 A4 C5:2 B4:4 E4:8"],
-           [("A7", "F#7"), ("Am", "Em")], beat=["-:16", "-:16"])
-    march_song(book, "ending", 9, lead="lead_b")
-    sugar_song(book, "board", 12, beat="sugar_soft")               # boards, names
-    reeds_song(book, "hardnut", 10)                                # the Tale of the Hard Nut
-    trepak_song(book, "trepak", 6)                                 # Gingerbread Town
-    # added in 1.2
-    king_song(book, "king", 6)                                     # the Mouse King; faster in every phase
-    mouseolia_song(book, "mouseolia", 9)
-    swans_song(book, "swans", 9)                                   # the Lake of Almond Milk
-    tannenbaum_song(book, "tannenbaum", 9)                         # Nuremberg, the Christmas-tree Wood
-    trepak_song(book, "siege", 5, key=2, lead="brass", beat="boss")    # Chocolate-town
+    for arrange in (march, sugar, trepak, reeds, waltz, tea, king, jingles):
+        arrange(book)
+    # name, arrangement, sixtieths of a second a step; the order is the cartridge's SONG_* enum
+    book.song("title", "march", 4)
+    book.song("parlour", "march", 4, key=-2, lead="lead_b")         # chapters 1-2
+    book.song("mouseolia", "king", 9, lead="pizz", lead_key=12, mute=(3, 5))     # on tiptoe
+    book.song("hardnut", "reeds", 6)
+    book.song("nuremberg", "tea", 4)
+    book.song("rooftops", "sugar", 6, lead="flute", lead_key=-12, mute=(5,))
+    book.song("meadow", "sugar", 5)
+    book.song("wood", "waltz", 11, key=5, lead="celesta", mute=(4,))            # a music box
+    book.song("lake", "waltz", 10)
+    book.song("trepak", "trepak", 6)                                # Gingerbread Town
+    book.song("bonbon", "march", 4, key=2, lead="reed")             # Bonbonstown, Confectionerbury
+    book.song("siege", "trepak", 5, key=2, lead="brass")            # Chocolate-town
+    book.song("boss", "boss", 3)                                    # Dame Mouserinks
+    book.song("king", "king", 6)                                    # faster in every phase
+    book.song("clear", "clear", 4)
+    book.song("gameover", "gameover", 7)
+    book.song("ending", "waltz", 9, lead="brass", lead_key=0)
+    book.song("board", "sugar", 6, mute=(3,))
     return book
+
+
+def audit():
+    """Melody notes on the beat that our chord does not hold: suspensions, or mistakes."""
+    for name, s in SCORES.items():
+        bad = []
+        for i in range(0, s.n, s.beat):
+            root, tones = CHORDS[s.chord[i]]
+            if s.tune[i] >= 12 and (s.tune[i] - root) % 12 not in tones:
+                names = [k for k, v in NOTE.items() if v == s.tune[i] % 12]
+                bad.append(f"{i // s.size + 1}.{i % s.size // s.beat + 1} {names[0]}/{s.chord[i]}")
+        print(f"{name}: {len(bad)} of {sum(1 for i in range(0, s.n, s.beat) if s.tune[i] >= 12)}:", ", ".join(bad))
 
 
 # ---- effects: (instrument, note, frames) ... 255 ------------------------------------------
@@ -678,13 +662,13 @@ def main():
     (ROOT / "audio").mkdir(exist_ok=True)
     (ROOT / "audio/audio.json").write_text(json.dumps({"samples": [], "instruments": inst}, indent=2) + "\n")
 
-    pats = []
+    # a pattern is stored as the mask of the steps where something happens, then those values
+    pats, pat_off = [], []
     for p in book.patterns:
-        pats += p
-    song_data, song_off = [], []
-    for name, data in book.songs:
-        song_off.append(len(song_data))
-        song_data += data
+        mask = sum(1 << i for i, v in enumerate(p) if v != HOLD)
+        pat_off.append(len(pats))
+        pats += [mask & 255, mask >> 8] + [v for v in p if v != HOLD]
+    song_data = book.data
     sfx_data, sfx_off = [], []
     for name, steps in SFX:
         sfx_off.append(len(sfx_data))
@@ -707,11 +691,16 @@ def main():
         out.append(f"#define SONG_{name.upper()} {i}")
     for i, (name, _) in enumerate(SFX):
         out.append(f"#define SFX_{name.upper()} {i}")
-    out += [arr("music_patterns", pats), arr("song_data", song_data), arr("song_offsets", song_off, "uint16_t"),
+    out += [arr("music_patterns", pats), arr("pattern_offsets", pat_off, "uint16_t"),
+            arr("song_data", song_data),
+            f"static const uint8_t songs[{len(book.songs)}][7] = {{" +
+            ", ".join("{" + ", ".join(map(str, d)) + "}" for _, d in book.songs) + "};",
             arr("sfx_data", sfx_data), arr("sfx_offsets", sfx_off, "uint16_t"), arr("drum_kit", drum_kit)]
     (ROOT / "src/gen/music.inc").write_text("\n".join(out) + "\n")
-    print(f"audio: {len(INSTRUMENTS)} instruments, {len(book.patterns)} patterns ({len(pats)} bytes), "
+    print(f"audio: {len(INSTRUMENTS)} instruments, {len(book.patterns)} patterns ({len(pats) + 2 * len(pat_off)} bytes), "
           f"{len(book.songs)} songs ({len(song_data)} bytes), {len(SFX)} effects")
+    if "--audit" in sys.argv:
+        audit()
     return book
 
 

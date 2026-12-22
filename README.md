@@ -1,9 +1,17 @@
-# The Nuthacker
+# THE NUTHACKER
+
+**A Nutcracker Adventure**<br>
+**A RISC-V Christmas Tale**<br>
+**An original PRG32 video game**
 
 A Christmas platform game for **PRG32**, freely inspired by E. T. A. Hoffmann's
 *Nutcracker and Mouse King* and *The Educated Cat* (in the 1892 English
 translation by Ascott R. Hope, public domain), with Tchaikovsky's *The
 Nutcracker* (1892, public domain) on an eight-voice SID-like stereo synth.
+
+The Nuthacker is an independent, open-source video game inspired by the public-domain literary works of E. T. A. Hoffmann and the musical compositions of Pyotr Ilyich Tchaikovsky.
+
+It is not affiliated with, endorsed by, or associated with any contemporary commercial adaptation of *The Nutcracker*.
 
 ![The Christmas market of Nuremberg](assets/store/screenshot.png)
 
@@ -18,17 +26,22 @@ through thirteen chapters to the seven-headed **Mouse King** and his seven crown
 |---|---------|--------------------|-------|
 | 1 | Christmas Eve: the parlour at midnight | Mary | March |
 | 2 | The Glass Cupboard: up the shelves of toys | Mary | March |
-| 3 | Mouseolia: the kingdom of the mice behind the skirting board | Mary | In the Hall of the Mountain King, on tiptoe |
+| 3 | Mouseolia: the kingdom of the mice behind the skirting board | Mary | The Mouse King's march, on tiptoe |
 | 4 | The Tale of the Hard Nut: the King's kitchen | Dame Mouserinks, then Princess Pirlipat | Dance of the Reed Flutes |
-| 5 | Nuremberg Market, where the nut Crackatook is found | Godfather Drosselmeier | O Tannenbaum |
+| 5 | Nuremberg Market, where the nut Crackatook is found | Godfather Drosselmeier | Chinese Dance (Tea) |
 | 6 | Interlude: Murr's Rooftops, by moonlight | Miesmies | Sugar Plum Fairy (flute and pizzicato) |
 | 7 | The Sugar-candy Meadow and the Almond and Raisin Gate | Mary | Sugar Plum Fairy (celesta) |
-| 8 | The Christmas-tree Wood | Mary | O Tannenbaum |
-| 9 | The Lake of Almond Milk, on the backs of the swans | Mary | Swan Lake |
+| 8 | The Christmas-tree Wood | Mary | Waltz of the Flowers, as a music box |
+| 9 | The Lake of Almond Milk, on the backs of the swans | Mary | Waltz of the Flowers |
 | 10 | Gingerbread Town on the Orange Brook | Mary | Russian Dance (Trepak) |
 | 11 | Bonbonstown, on the Lemonade Stream | Mary | March in A |
-| 12 | Chocolate-town under siege | Mary | Trepak in A, with brass and battle drums |
-| 13 | Confectionerbury: the Rose Lake, the Marzipan Castle, the Mouse King | Mary | March in A, then In the Hall of the Mountain King |
+| 12 | Chocolate-town under siege | Mary | Trepak in A, faster, led by the brass |
+| 13 | Confectionerbury: the Rose Lake, the Marzipan Castle, the Mouse King | Mary | March in A, then the Mouse King's march |
+
+The *Mouse King's march* is the minor-key brass section in the middle of the Dance
+of the Reed Flutes, answered by the middle of the Trepak. The title plays the
+March, Dame Mouserinks fights to a furious Sugar Plum Fairy, and the ending and
+the credits have the Waltz of the Flowers.
 
 **The last battle.** Each of the Mouse King's seven crowns takes two blows, and
 the fight has three phases. First he leaps, and every landing sends a shock wave
@@ -57,7 +70,7 @@ young Drosselmeier.
 | A | Jump (Murr: again in the air) |
 | B | Sword (Nutcracker) or claws (Murr) |
 | START | Pause |
-| Title menu | Hero, stage (unlocked chapters), network party, sound, Hall of Nuts, player name |
+| Title menu | Hero, stage (unlocked chapters), network party, sound, Hall of Nuts, player name, credits |
 
 Leave the title alone for eight seconds and the attract demo starts: the game's
 own autopilot plays Nuremberg, the Lake of Almond Milk and the battle with the
@@ -79,10 +92,10 @@ Mouse King.
   tiles, sprites, text, snow) in a 320-byte buffer, hashes it and sends only
   rows that changed, as runs of one index (`prg32_gfx_rect_indexed`).
 - **Sound.** 26 SID-like instruments (pulse with width, saw, triangle, noise,
-  resonant filters) on 8 voices, panned in stereo; 17 songs and 27 effects
+  resonant filters) on 8 voices, panned in stereo; 18 songs (ten arrangements of six movements of *The Nutcracker*) and 27 effects
   (pitch slides for jumps and slashes, the clock striking midnight, the
-  cavalry's gallop, the seven-headed roar). Every song uses all eight voices:
-  tune, second voice, accompaniment, bass, drums, two pads and an echo. Notes
+  cavalry's gallop, the seven-headed roar). The arrangements use up to
+  eight voices: tune, second voice, accompaniment, bass, drums, pads and an echo. Notes
   off the beat are softer, and a drum is two sounds, a knock and its body.
   The music is a sequencer in the cartridge (`src/nh_music.h`) driving
   `prg32_audio_note_on_pan`; effects borrow voices 6 and 7 (the echo and a pad) and are panned to
@@ -100,8 +113,8 @@ Mouse King.
   (`prg32_score_sync_remote`); *A* on the party page opens the Store board.
 
 Built with ABI 1.20 (`abi_hash 0x5aa3dfdd`) for PRG32's 128 KiB profile (the
-default on ESP32-C6 and QEMU): portable (no relocations), 117 KB of code and
-data in a 127.5 KB package (limit 128 KiB), 127 KB of cartridge RAM (limit
+default on ESP32-C6 and QEMU): portable (no relocations), 116 KB of code and
+data in a 127 KB package (limit 128 KiB), 126 KB of cartridge RAM (limit
 128 KiB): the profile is full. Firmware built with the 64 KiB or 32 KiB profile rejects it.
 
 ## Build, test, record, pack
@@ -166,11 +179,10 @@ dist/                  the release: cartridges and Store bundle
 
 Concept and project lead: Raffaele Montella (UniParthenope). Game design,
 programming, pixel art, music arrangement and documentation: Claude Code
-(Anthropic). Story after E. T. A. Hoffmann; music after P. I. Tchaikovsky,
-*The Nutcracker*, Op. 71: the March, the Dance of the Sugar Plum Fairy, the
-Russian Dance (Trepak) and the Dance of the Reed Flutes, and the swans' theme of
-*Swan Lake*; after E. Grieg, *In the Hall of the Mountain King*; and the carol
-*O Tannenbaum*; all in the public domain, in an original
-arrangement with original variations and jingles. No samples, no
+(Anthropic). Story after E. T. A. Hoffmann; all the music from
+P. I. Tchaikovsky, *The Nutcracker*, Op. 71 (public domain): the March, the Chinese
+Dance (Tea), the Russian Dance (Trepak), the Dance of the Reed Flutes, the Waltz
+of the Flowers and the Dance of the Sugar Plum Fairy, arranged for this game. The melodies follow
+published transcriptions note by note (see `tools/build_audio.py`). No samples, no
 recordings, nothing traced. Tools follow The Trerrote Connection and Pompeii
 (PRG32 family). MIT licence, see [LICENSE](LICENSE).

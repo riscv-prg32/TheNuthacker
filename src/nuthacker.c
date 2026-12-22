@@ -59,8 +59,8 @@ void *memcpy(void *dst, const void *src, size_t n) {
 #define SNOW_N 36
 #define MAX_BGP 12
 
-enum { APP_TITLE, APP_CARD, APP_PLAY, APP_PAUSE, APP_CLEAR, APP_GAMEOVER, APP_ENDING, APP_BOARD };
-enum { MENU_START, MENU_HERO, MENU_STAGE, MENU_PARTY, MENU_SOUND, MENU_BOARD, MENU_NAME, MENU_COUNT };
+enum { APP_TITLE, APP_CARD, APP_PLAY, APP_PAUSE, APP_CLEAR, APP_GAMEOVER, APP_ENDING, APP_BOARD, APP_CREDITS };
+enum { MENU_START, MENU_HERO, MENU_STAGE, MENU_PARTY, MENU_SOUND, MENU_BOARD, MENU_NAME, MENU_CREDITS, MENU_COUNT };
 
 /* colours of the fixed palette */
 #define C_BLACK 0
@@ -132,6 +132,7 @@ static struct {
     int spr_count;
     text_t text[MAX_TEXT];
     int text_count;
+    uint8_t credits_end;            /* the credits after the ending, not from the menu */
     int16_t snow_x[SNOW_N], snow_y[SNOW_N];
     uint8_t snow_s[SNOW_N];
 
@@ -905,10 +906,10 @@ static void play_events(uint32_t ev) {
 }
 
 static int stage_song(int stage) {
-    static const uint8_t songs[NUM_STAGES] = {SONG_PARLOUR, SONG_PARLOUR, SONG_MOUSEOLIA, SONG_HARDNUT,
-                                              SONG_TANNENBAUM, SONG_ROOFTOPS, SONG_MEADOW, SONG_TANNENBAUM,
-                                              SONG_SWANS, SONG_TREPAK, SONG_BONBON, SONG_SIEGE, SONG_BONBON};
-    return songs[stage];
+    static const uint8_t song[NUM_STAGES] = {SONG_PARLOUR, SONG_PARLOUR, SONG_MOUSEOLIA, SONG_HARDNUT,
+                                             SONG_NUREMBERG, SONG_ROOFTOPS, SONG_MEADOW, SONG_WOOD,
+                                             SONG_LAKE, SONG_TREPAK, SONG_BONBON, SONG_SIEGE, SONG_BONBON};
+    return song[stage];
 }
 
 static void music_for(int song) {
@@ -1274,8 +1275,16 @@ static void menu_line(int i, char *buf) {
     case MENU_SOUND: cat(buf, v.prefs.sound ? "SOUND: EFFECTS ONLY" : "SOUND: MUSIC + EFFECTS"); break;
     case MENU_BOARD: cat(buf, "HALL OF NUTS"); break;
     case MENU_NAME: cat(buf, "PLAYER: "); cat(buf, v.player); break;
+    case MENU_CREDITS: cat(buf, "CREDITS"); break;
     default: break;
     }
+}
+
+/* the extended title */
+static void title_lines(int y) {
+    text_center(y, "A NUTCRACKER ADVENTURE", C_GOLD, 1, 0);
+    text_center(y + 10, "A RISC-V CHRISTMAS TALE", C_CREAM, 1, 0);
+    text_center(y + 20, "AN ORIGINAL PRG32 VIDEO GAME", C_CREAM, 1, 0);
 }
 
 static void draw_title(void) {
@@ -1285,9 +1294,8 @@ static void draw_title(void) {
     int t = v.app_tick;
     /* the parlour, slowly panning, with the heroes in front */
     int cam = (int)(v.title_scroll >> 2);
-    text_center(14, "THE", C_TITLE, 2, 1);
-    text_center(32, "NUTHACKER", C_TITLE, 3, 1);
-    text_center(60, "A CHRISTMAS TALE AFTER E.T.A. HOFFMANN", C_CREAM, 1, 0);
+    text_center(6, "THE NUTHACKER", C_TITLE, 3, 1);
+    title_lines(34);
     spr_add(SPR_NUT + ((t / 10) % 4 == 0 ? 0 : ((t / 10) % 4)), 8, 92, 0, v.prefs.hero == HERO_NUT ? 0 : 2, 2);
     spr_add(SPR_MURR + ((t / 8) % 4), 264, 150, 1, v.prefs.hero == HERO_MURR ? 0 : 2, 2);
     spr_add(SPR_MARY, 276, 100, 1, 0, 1);
@@ -1296,14 +1304,14 @@ static void draw_title(void) {
     spr_add(SPR_KING + ((t / 12) & 1), 0, 136 + ((t / 24) & 1), 0, 0, 1);
     panel.x0 = 62;
     panel.x1 = 258;
-    panel.y0 = 76;
-    panel.y1 = 76 + MENU_COUNT * 12 + 8;
+    panel.y0 = 68;
+    panel.y1 = 68 + MENU_COUNT * 12 + 8;
     for (int i = 0; i < MENU_COUNT; ++i) {
         menu_line(i, buf);
         int sel = i == v.menu;
-        text_center(82 + i * 12, buf, sel ? C_GOLD : C_LGREY, 1, 0);
+        text_center(74 + i * 12, buf, sel ? C_GOLD : C_LGREY, 1, 0);
         if (sel && (t & 8)) {
-            spr_add(SPR_ITEM + 0, panel.x0 + 4, 80 + i * 12, 0, 0, 1);
+            spr_add(SPR_ITEM + 0, panel.x0 + 4, 72 + i * 12, 0, 0, 1);
         }
     }
     if (v.prefs.best) {
@@ -1312,7 +1320,7 @@ static void draw_title(void) {
         cat(buf, "BEST ");
         num_to(n, v.prefs.best, 1, '0');
         cat(buf, n);
-        text_center(176, buf, C_GOLD, 1, 0);
+        text_center(177, buf, C_GOLD, 1, 0);
     }
     text_center(188, "(C) 2026 PRG32 - UNIPARTHENOPE", C_GREY, 1, 0);
     render(cam, 0);
@@ -1451,6 +1459,28 @@ static void draw_ending(void) {
     render(t, 0);
 }
 
+static const char credits[13][40] = {
+    "CONCEPT AND LEAD: RAFFAELE MONTELLA", "GAME, ART, ARRANGEMENT: CLAUDE CODE", "MUSIC FROM THE NUTCRACKER, OP. 71",
+    "THE NUTHACKER IS AN INDEPENDENT,", "OPEN-SOURCE VIDEO GAME INSPIRED BY THE", "PUBLIC-DOMAIN LITERARY WORKS OF",
+    "E. T. A. HOFFMANN AND THE MUSICAL", "COMPOSITIONS OF PYOTR ILYICH", "TCHAIKOVSKY.",
+    "IT IS NOT AFFILIATED WITH, ENDORSED", "BY, OR ASSOCIATED WITH ANY", "CONTEMPORARY COMMERCIAL ADAPTATION OF",
+    "THE NUTCRACKER.",
+};
+
+static void draw_credits(void) {
+    v.spr_count = 0;
+    v.text_count = 0;
+    panel.x0 = 4;
+    panel.x1 = 316;
+    panel.y0 = 4;
+    panel.y1 = 196;
+    text_center(10, "THE NUTHACKER", C_TITLE, 2, 1);
+    title_lines(30);
+    for (int i = 0; i < 13; ++i)
+        text_center(65 + i * 9 + (i > 2 ? 6 : 0) + (i > 8 ? 5 : 0), credits[i], i > 2 ? C_WHITE : C_GOLD, 1, 0);
+    render((int)(v.app_tick / 2), 0);
+}
+
 static void draw_board(void) {
     char buf[40], n[12];
     v.spr_count = 0;
@@ -1577,6 +1607,7 @@ static void tick_title(uint32_t in, uint32_t pr) {
         switch (v.menu) {
         case MENU_START: case MENU_STAGE: new_game(0, v.menu_stage_value); break;
         case MENU_BOARD: v.board_page = 0; v.board_rank = 0; go(APP_BOARD); music_for(SONG_BOARD); break;
+        case MENU_CREDITS: v.credits_end = 0; go(APP_CREDITS); music_for(SONG_ENDING); break;
         case MENU_NAME:
             prg32_score_player_prompt();
             player_name();
@@ -1692,7 +1723,13 @@ static void tick(uint32_t in, uint32_t pr) {
         break;
     case APP_ENDING:
         if (v.app_tick == 2) finish_game(APP_ENDING), v.app_tick = 3;
-        if (v.app_tick > 90 && (pr & (IN_JUMP | IN_START))) { v.board_page = 0; go(APP_BOARD); music_for(SONG_BOARD); }
+        if (v.app_tick > 90 && (pr & (IN_JUMP | IN_START))) { v.credits_end = 1; go(APP_CREDITS); }
+        break;
+    case APP_CREDITS:   /* after the ending the Hall of Nuts follows */
+        if (v.app_tick > 15 && (pr & (IN_JUMP | IN_START | IN_ATTACK))) {
+            if (v.credits_end) { v.board_page = 0; go(APP_BOARD); music_for(SONG_BOARD); }
+            else to_title();
+        }
         break;
     case APP_BOARD:
         if (pr & (IN_LEFT | IN_RIGHT)) { v.board_page ^= 1; for (int i = 0; i < VIEW_H; ++i) v.row_hash[i] = 0; }
@@ -1767,6 +1804,7 @@ void nuthacker_draw(void) {
     case APP_GAMEOVER: draw_gameover(); break;
     case APP_ENDING: draw_ending(); break;
     case APP_BOARD: draw_board(); break;
+    case APP_CREDITS: draw_credits(); break;
     default: break;
     }
 }

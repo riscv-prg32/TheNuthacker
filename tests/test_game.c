@@ -141,6 +141,32 @@ static void king_battle(void) {
     CHECK(quakes && slippers && waves && debris && dazed);
 }
 
+/* Every song, step by step: notes in range, each loops or ends when it should. */
+static void songs_check(void) {
+    for (int i = 0; i < SONG_COUNT; ++i) {
+        static nh_music_t m;
+        m = (nh_music_t){0};
+        m.volume = 8;
+        nh_music_play(&m, i);
+        int steps = m.bars * MUSIC_STEPS, bad = 0, sounded = 0;
+        for (int k = 0; k < steps; ++k) {
+            const uint8_t *h = song_data + m.song_off + 4;
+            for (int c = 0; c < m.voices; ++c) {
+                int n = h[6] ? 0 : nh_value(h + NH_VOICE_HEADER + m.bar * 2, m.step);
+                if (n >= 12) {
+                    n += m.key + (c == 0 ? m.lead_key : 0);
+                    if (n < 24 || n > 108) ++bad;
+                    ++sounded;
+                }
+                h += NH_VOICE_HEADER + (h[6] ? 0 : m.bars * 2);
+            }
+            nh_music_step(&m);
+        }
+        CHECK(!bad && sounded > 20);
+        CHECK(m.bar == 0 && m.step == 0 && m.playing == m.loop && m.finished == !m.loop);
+    }
+}
+
 int main(int argc, char **argv) {
     shots = argc > 1 ? argv[1] : NULL;
     nuthacker_init();
@@ -232,6 +258,24 @@ int main(int argc, char **argv) {
     CHECK(v.app == APP_ENDING);
     frames(0, 100);
     shot("11_ending");
+    /* then the credits, with the statement of independence, and the Hall of Nuts */
+    tap(PRG32_BTN_A);
+    CHECK(v.app == APP_CREDITS && v.text_count == 17);
+    for (int i = 0; i < v.text_count; ++i) CHECK(v.text[i].x >= panel.x0);
+    frames(0, 20);
+    shot("14_credits");
+    CHECK(repaint_mismatch() == 0);
+    tap(PRG32_BTN_A);
+    CHECK(v.app == APP_BOARD);
+    to_title();
+    v.menu = MENU_CREDITS;
+    tap(PRG32_BTN_A);
+    CHECK(v.app == APP_CREDITS);
+    frames(0, 20);
+    tap(PRG32_BTN_B);
+    CHECK(v.app == APP_TITLE);
+    v.menu = 0;
+    songs_check();
 
     for (int s = 0; s < NUM_STAGES; ++s) autopilot_stage(s, s & 1);
     autopilot_stage(0, 1);
