@@ -32,8 +32,16 @@ enum {
     ET_NONE, ET_MOUSE, ET_GRENADIER, ET_HOPPER, ET_FLY, ET_KING, ET_WALNUT, ET_GOLDNUT, ET_PLUM,
     ET_CANDLE, ET_RAFT, ET_SWAN, ET_LIFT, ET_EXIT,
     /* made during play */
-    ET_CHEESE, ET_CROWN, ET_PUFF, ET_SPARK, ET_POPNUT
+    ET_CHEESE, ET_CROWN, ET_PUFF, ET_SPARK, ET_POPNUT,
+    /* placed in a stage, added in 1.1 */
+    ET_CAVALRY, ET_QUEEN
 };
+
+/* the mice that fight (the bosses are the Mouse King and Dame Mouserinks) */
+static int nh_is_boss(int t) { return t == ET_KING || t == ET_QUEEN; }
+static int nh_is_enemy(int t) {
+    return (t >= ET_MOUSE && t <= ET_KING) || t == ET_CAVALRY || t == ET_QUEEN;
+}
 
 enum { HERO_NUT, HERO_MURR };
 
@@ -66,6 +74,7 @@ enum { HERO_NUT, HERO_MURR };
 #define EV_GAMEOVER (1u << 18)
 #define EV_DOUBLE (1u << 19)
 #define EV_BOSSDOWN (1u << 20)
+#define EV_CHARGE (1u << 21)
 
 typedef struct {
     uint8_t type, state, dir, hp;
@@ -228,6 +237,21 @@ static void nh_spawn_one(game_t *g, int i) {
         g->boss_hp = 7;
         g->boss_max = 7;
         g->arena_x = (g->width * TILE) - VIEW_W;
+        break;
+    case ET_QUEEN:
+        e->w = 24; e->h = 30;
+        px += 4;
+        py -= 14;
+        e->hp = 5;
+        g->boss_hp = 5;
+        g->boss_max = 5;
+        g->arena_x = (g->width * TILE) - VIEW_W;
+        break;
+    case ET_CAVALRY:
+        e->w = 20; e->h = 14;
+        py += 2;
+        e->hp = 1;
+        e->timer = 30;
         break;
     case ET_WALNUT: case ET_GOLDNUT: case ET_PLUM:
         e->w = 12; e->h = 12;
@@ -471,8 +495,7 @@ static void nh_hero_tick(game_t *g, uint32_t in, uint32_t pressed) {
             }
             /* back to the last candle; the mice come back too */
             for (int i = 0; i < MAX_ENT; ++i) {
-                if (g->e[i].type == ET_MOUSE || g->e[i].type == ET_GRENADIER || g->e[i].type == ET_HOPPER ||
-                    g->e[i].type == ET_FLY || g->e[i].type == ET_CHEESE || g->e[i].type == ET_KING)
+                if (nh_is_enemy(g->e[i].type) || g->e[i].type == ET_CHEESE)
                     nh_drop_ent(g, &g->e[i]);
             }
             h->hearts = 3;
@@ -584,7 +607,7 @@ static void nh_hero_tick(game_t *g, uint32_t in, uint32_t pressed) {
             if (p->type != ET_RAFT && p->type != ET_SWAN && p->type != ET_LIFT) continue;
             int hx = (int)(h->x >> FP), hb = (int)((h->y >> FP) + h->h);
             int px = (int)(p->x >> FP), py = (int)(p->y >> FP);
-            if (hx + h->w > px + 2 && hx < px + p->w - 2 && hb >= py - 2 && hb <= py + 8) {
+            if (hx + h->w > px && hx < px + p->w && hb >= py - 2 && hb <= py + 8) {
                 found = i;
                 h->y = p->y - ((int32_t)h->h * (1 << FP));
                 h->vy = 0;
@@ -644,14 +667,17 @@ static int nh_ground_ahead(const game_t *g, const ent_t *e) {
 }
 
 static void nh_enemy_hit(game_t *g, ent_t *e, int stomp) {
-    if (e->type == ET_KING) {
+    if (nh_is_boss(e->type)) {
         if (e->timer > 0 && e->state == 2) return;     /* still reeling */
         if (g->boss_hp > 0) --g->boss_hp;
         e->state = 2;
         e->timer = 36;
         g->events |= EV_BOSSHIT;
-        nh_effect(g, ET_CROWN, (int)(e->x >> FP) + 2 + (int)(g->boss_hp % 7u) * 4, (int)(e->y >> FP) - 6,
-                  (int)(g->boss_hp & 1u) ? 24 : -24, -90);
+        if (e->type == ET_KING)   /* a crown flies off one of the seven heads */
+            nh_effect(g, ET_CROWN, (int)(e->x >> FP) + 2 + (int)(g->boss_hp % 7u) * 4, (int)(e->y >> FP) - 6,
+                      (int)(g->boss_hp & 1u) ? 24 : -24, -90);
+        else
+            nh_effect(g, ET_PUFF, (int)(e->x >> FP) + 6, (int)(e->y >> FP) + 4, 0, 0);
         nh_add_score(g, 500);
         if (g->boss_hp == 0) {
             g->events |= EV_BOSSDOWN | EV_CLEAR;
@@ -671,7 +697,7 @@ static void nh_enemy_hit(game_t *g, ent_t *e, int stomp) {
         return;
     }
     static const uint16_t pts[] = {0, 100, 200, 150, 150};
-    nh_add_score(g, e->type <= ET_FLY ? pts[e->type] : 50);
+    nh_add_score(g, e->type == ET_CAVALRY ? 250u : (e->type <= ET_FLY ? pts[e->type] : 50u));
     ++g->kills;
     g->events |= stomp ? EV_STOMP : EV_KILL;
     nh_effect(g, ET_PUFF, (int)(e->x >> FP), (int)(e->y >> FP), 0, 0);
@@ -684,7 +710,7 @@ static void nh_ent_tick(game_t *g, ent_t *e, int idx) {
     int ex = (int)(e->x >> FP) + e->w / 2;
     ++e->anim;
     switch (e->type) {
-    case ET_MOUSE: case ET_GRENADIER: case ET_HOPPER: {
+    case ET_MOUSE: case ET_GRENADIER: case ET_HOPPER: case ET_CAVALRY: {
         if (e->state == 3) {            /* knocked back */
             nh_move_box(g, &e->x, &e->y, e->w, e->h, e->vx, 0, 0);
             e->vx = (int16_t)(e->vx * 3 / 4);
@@ -712,6 +738,21 @@ static void nh_ent_tick(game_t *g, ent_t *e, int idx) {
             }
         } else {
             int speed = e->type == ET_GRENADIER ? 8 : 13;
+            if (e->type == ET_CAVALRY) {
+                /* the cavalry trots, and charges when it sees a hero ahead */
+                int d = hx - ex, ahead = e->dir ? -d : d;
+                int dy = (int)(h->y >> FP) + h->h - ((int)(e->y >> FP) + e->h);
+                if (e->state != 1 && ahead > 0 && ahead < 150 && dy > -40 && dy < 24 && --e->timer <= 0) {
+                    e->state = 1;
+                    e->timer = 40;
+                    g->events |= EV_CHARGE;
+                }
+                if (e->state == 1 && --e->timer <= 0) {
+                    e->state = 0;
+                    e->timer = 50;
+                }
+                speed = e->state == 1 ? 30 : 9;
+            }
             if (e->type == ET_HOPPER && e->vy == 0 && --e->timer <= 0) {
                 e->vy = -120;
                 e->dir = hx < ex;
@@ -748,6 +789,42 @@ static void nh_ent_tick(game_t *g, ent_t *e, int idx) {
         e->x += e->vx;
         static const int8_t wave[16] = {0, 3, 6, 8, 9, 8, 6, 3, 0, -3, -6, -8, -9, -8, -6, -3};
         e->y = e->y0 + ((int32_t)wave[(t >> 1) & 15] * (2 * (1 << FP)));
+        break;
+    }
+    case ET_QUEEN: {
+        /* Dame Mouserinks: she hops at the hero and calls her seven sons */
+        if (!g->boss_lock) break;
+        if (e->timer > 0) --e->timer;
+        if (e->state == 2 && e->timer <= 0) e->state = 0;
+        if (e->state == 0) {
+            int dx = e->vy ? (e->dir ? -22 : 22) : (e->dir ? -8 : 8);
+            if (g->boss_hp <= 2) dx = dx * 3 / 2;
+            int c = nh_move_box(g, &e->x, &e->y, e->w, e->h, dx, 0, 0);
+            if (c & 1) e->dir ^= 1;
+            if ((e->anim % 48) == 0 && e->vy == 0) {
+                e->vy = -130;
+                e->dir = hx < ex;
+            }
+            if ((e->anim % 100) == 60) {
+                ent_t *m = nh_new(g, ET_MOUSE);
+                if (m) {
+                    m->x = e->x;
+                    m->y = e->y + (16 * (1 << FP));
+                    m->w = 12;
+                    m->h = 13;
+                    m->hp = 1;
+                    m->dir = hx < ex;
+                    m->timer = 30;
+                }
+            }
+        }
+        e->vy = (int16_t)(e->vy + 11);
+        if (e->vy > 140) e->vy = 140;
+        int c = nh_move_box(g, &e->x, &e->y, e->w, e->h, 0, e->vy, 0);
+        if (c & 2) {
+            if (e->vy > 100) g->events |= EV_LAND;
+            e->vy = 0;
+        }
         break;
     }
     case ET_KING: {
@@ -830,21 +907,22 @@ static void nh_ent_tick(game_t *g, ent_t *e, int idx) {
     if (h->dead || g->cleared) return;
     int hit = nh_overlap(h->x, h->y, h->w, h->h, e->x, e->y, e->w, e->h);
     switch (e->type) {
-    case ET_MOUSE: case ET_GRENADIER: case ET_HOPPER: case ET_FLY: case ET_KING: {
+    case ET_MOUSE: case ET_GRENADIER: case ET_HOPPER: case ET_FLY: case ET_KING: case ET_CAVALRY:
+    case ET_QUEEN: {
         int32_t ax, ay;
         int aw, ah;
         if (nh_attack_box(g, &ax, &ay, &aw, &ah) && nh_overlap(ax, ay, aw, ah, e->x, e->y, e->w, e->h)) {
-            if (e->type != ET_KING || e->state != 2) nh_enemy_hit(g, e, 0);
+            if (!nh_is_boss(e->type) || e->state != 2) nh_enemy_hit(g, e, 0);
             return;
         }
         if (!hit) break;
         if (h->invinc > 0) {
-            if (e->type != ET_KING) nh_enemy_hit(g, e, 0);
+            if (!nh_is_boss(e->type)) nh_enemy_hit(g, e, 0);
             return;
         }
         int hb = (int)(h->y >> FP) + h->h;
         int et = (int)(e->y >> FP);
-        if (h->vy > 20 && hb - et < (e->type == ET_KING ? 10 : 8)) {
+        if (h->vy > 20 && hb - et < (nh_is_boss(e->type) ? 10 : 8)) {
             h->vy = (int16_t)((h->jump_held) ? -150 : -100);
             nh_enemy_hit(g, e, 1);
             return;
@@ -945,7 +1023,7 @@ static void nh_tick(game_t *g, uint32_t in, uint32_t pressed) {
         nh_ent_tick(g, e, i);
         if (e->type == ET_NONE) continue;
         int ex = (int)(e->x >> FP);
-        if (e->type != ET_KING && (ex < g->cam_x - 96 || ex > g->cam_x + VIEW_W + 96)) nh_drop_ent(g, e);
+        if (!nh_is_boss(e->type) && (ex < g->cam_x - 96 || ex > g->cam_x + VIEW_W + 96)) nh_drop_ent(g, e);
     }
     nh_camera(g);
     nh_spawn_scan(g);
@@ -974,13 +1052,13 @@ static uint32_t nh_autopilot(const game_t *g, uint32_t prev) {
     /* enemies */
     for (int i = 0; i < MAX_ENT; ++i) {
         const ent_t *e = &g->e[i];
-        if (e->type < ET_MOUSE || e->type > ET_KING) {
-            if (e->type != ET_CHEESE) continue;
-        }
+        if (!nh_is_enemy(e->type) && e->type != ET_CHEESE) continue;
         int ex = (int)(e->x >> FP), ey = (int)(e->y >> FP);
         int d = ex - hx;
         if (d > -10 && d < 34 && ey + e->h > hy - 8 && ey < feet + 4) in |= IN_ATTACK;
-        if (e->type == ET_KING && d < 60) want_jump = (g->tick / 20) & 1;
+        if (nh_is_boss(e->type) && d < 60) want_jump = (g->tick / 20) & 1;
+        /* a charging horseman: jump over him */
+        if (e->type == ET_CAVALRY && e->state == 1 && d > 0 && d < 70 && ey + e->h > hy) want_jump = 1;
     }
     /* how far is the other side of a gap? */
     int jumpable = 1;
@@ -1003,12 +1081,13 @@ static uint32_t nh_autopilot(const game_t *g, uint32_t prev) {
         /* aboard: stand still until firm ground is within a jump */
         in &= ~IN_RIGHT;
         want_jump = 0;
-        for (int d = 0; d < 44; d += 4) {
+        for (int d = 0; d < 56; d += 4) {
             uint8_t f = 0;
             for (int dy = -6; dy < 34; dy += 8) f |= nh_pflags(g, front + d, feet + dy);
             if (f & TF_SOLID) {
-                in |= IN_RIGHT;
-                if (d > 4) want_jump = 1;
+                /* leave only while the mover goes our way, or a jump falls short */
+                if (g->e[h->riding].vx >= 0 || d <= 4) in |= IN_RIGHT;
+                if (d > 4 && g->e[h->riding].vx >= 0) want_jump = 1;
                 break;
             }
         }
@@ -1020,16 +1099,18 @@ static uint32_t nh_autopilot(const game_t *g, uint32_t prev) {
             int ey = (int)(e->y >> FP);
             if (ex > front + 48 || ey < feet - 44 || ey > feet + 8 || e->vy > 0) { in &= ~IN_RIGHT; want_jump = 0; }
             else want_jump = 1;
-        } else if (ex > front + 18 || ex + e->w < hx + 8 || e->vx < 0) {
+        } else if (ex > front + 26 || ex + e->w < hx + 8 || e->vx < 0) {
             in &= ~IN_RIGHT;   /* wait at the edge for the raft to come */
             want_jump = 0;
+            /* creeping up to the very edge meanwhile makes the jump aboard short */
+            if ((nh_pflags(g, front + 3, feet + 2) & (TF_SOLID | TF_ONEWAY)) && h->vx < 12) in |= IN_RIGHT;
         }
     }
     /* the Mouse King: face him, strike when close, hop when he charges */
     if (g->boss_lock) {
         for (int i = 0; i < MAX_ENT; ++i) {
             const ent_t *e = &g->e[i];
-            if (e->type != ET_KING) continue;
+            if (!nh_is_boss(e->type)) continue;
             int kc = (int)(e->x >> FP) + e->w / 2, hc = hx + h->w / 2;
             int d = kc - hc;
             in &= ~(IN_RIGHT | IN_LEFT);

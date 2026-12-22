@@ -190,6 +190,56 @@
       "decay": 36,
       "sustain": 0,
       "release": 14
+    },
+    {
+      "name": "reed",
+      "sample_id": 35546,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 8,
+      "decay": 60,
+      "sustain": 170,
+      "release": 36
+    },
+    {
+      "name": "balalaika",
+      "sample_id": 34698,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 30,
+      "sustain": 30,
+      "release": 20
+    },
+    {
+      "name": "sfx_square",
+      "sample_id": 34722,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 24,
+      "sustain": 0,
+      "release": 8
+    },
+    {
+      "name": "sfx_chime",
+      "sample_id": 33760,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 150,
+      "sustain": 0,
+      "release": 120
+    },
+    {
+      "name": "sfx_rasp",
+      "sample_id": 36422,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 40,
+      "sustain": 0,
+      "release": 16
     }
   ]
 }

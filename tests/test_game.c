@@ -77,6 +77,7 @@ static void autopilot_stage(int stage, int hero) {
         for (int i = 0; i < MAX_ENT; ++i)
             if (game.e[i].type) printf("    ent %d type %d x=%d y=%d st=%d hp=%d\n", i, game.e[i].type, (int)(game.e[i].x / 16), (int)(game.e[i].y / 16), game.e[i].state, game.e[i].hp);
     }
+    CHECK(game.cleared);
     printf("stage %d %-4s: %s after %3d s, reached x=%4d of %4d, score %u, lives %d\n", stage + 1, hero ? "murr" : "nut",
            game.cleared ? "CLEARED" : "not cleared", t / 30, (int)maxx, game.width * 16, game.score, game.lives);
 }
@@ -175,7 +176,7 @@ int main(int argc, char **argv) {
 
     for (int s = 0; s < NUM_STAGES; ++s) autopilot_stage(s, s & 1);
     autopilot_stage(0, 1);
-    autopilot_stage(6, 0);
+    autopilot_stage(NUM_STAGES - 1, 0);
     /* the attract demo of the last chapter starts at the Mouse King and beats him */
     to_title();
     v.demo_stage = 2;
@@ -192,14 +193,14 @@ int main(int argc, char **argv) {
     CHECK(beaten);
 
     /* the Store icon: the Nutcracker in the Christmas-tree Wood */
-    palette_stage(4);
-    bg_stage(4);
+    palette_stage(5);
+    bg_stage(5);
     v.spr_count = 0;
     v.text_count = 0;
     panel.y0 = panel.y1 = 0;
     for (int i = 0; i < SNOW_N; ++i) v.snow_y[i] = -100;
     spr_add(SPR_NUT, 136, 70, 0, 0, 2);
-    render(300, 0);
+    render(260, 0);
     shot("icon_src");
     printf("%d checks, %d failures; notes on %d\n", checks, failures, host_notes_on);
     return failures ? 1 : 0;

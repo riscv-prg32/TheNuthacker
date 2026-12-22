@@ -8,8 +8,11 @@ Outputs (deterministic; committed):
   src/gen/music.inc  patterns, songs and effects for src/nh_music.h
 
 The music is Tchaikovsky's, from The Nutcracker (1892; in the public domain):
-the March (Act I, No. 2) and the Dance of the Sugar Plum Fairy. The themes
-were checked against note-by-note transcriptions; the 8-voice arrangements,
+the March (Act I, No. 2), the Dance of the Sugar Plum Fairy, the Russian
+Dance (Trepak) and the Dance of the Reed Flutes (Act II, No. 12c and 12d).
+The themes were checked against note-by-note transcriptions (for the Trepak
+and the Reed Flutes: the flutetunes.com solo-flute arrangement of the suite,
+its MIDI read note by note and compared with its engraved score); the 8-voice arrangements,
 the variations, the bass lines, the drums and the jingles are written for this
 game. Everything is an oscillator: there is no sample and no recording.
 
@@ -58,6 +61,12 @@ INSTRUMENTS = [
     ("sfx_noise", NOISE, 8, 12, 1, 0, 40, 0, 16),
     ("sfx_low", NOISE, 8, 4, 3, 0, 60, 0, 24),
     ("sfx_saw", SAW, 8, 12, 3, 0, 36, 0, 14),
+    # added in 1.1
+    ("reed", PULSE, 6, 11, 2, 8, 60, 170, 36),         # the reed flutes (mirlitons)
+    ("balalaika", PULSE, 2, 14, 1, 0, 30, 30, 20),     # plucked, for the Trepak
+    ("sfx_square", PULSE, 8, 14, 1, 0, 24, 0, 8),
+    ("sfx_chime", TRI, 8, 15, 0, 0, 150, 0, 120),      # the clock striking midnight
+    ("sfx_rasp", PULSE, 1, 9, 3, 0, 40, 0, 16),        # squeals and gallops
 ]
 INST = {row[0]: i for i, row in enumerate(INSTRUMENTS)}
 
@@ -141,6 +150,32 @@ SUGAR = [
 ]
 SUGAR_CHORDS = [("Em", "E7"), ("Am", "B7"), ("Em", "B7"), ("B7", "Em"), ("Em", "E7"), ("Am", "B7"),
                 ("A7", "F#7"), ("Am", "B7")]
+
+
+# Russian Dance (Trepak), G major, 2/4: two bars per pattern (bars 1-8, then
+# 1-6 again and 15-16, whose closing run is taken an octave lower to loop).
+TREPAK = [
+    "G5:2 G5:1 F#5:1 G5:2 G5:2 E5:2 D5:2 C5:2 E5:2",
+    "D5:2 D5:1 C#5:1 D5:2 D5:2 B4:2 A4:2 G4:2 B4:1 D5:1",
+    "A4:2 A4:1 D5:1 G4:2 G4:1 D5:1 F#4:2 F#4:1 D5:1 A4:2 A4:1 D5:1",
+    "B4:2 B4:1 D5:1 G4:2 G4:1 D5:1 A4:2 G4:2 A4:1 D5:1 E5:1 F#5:1",
+    "G5:2 G5:1 F#5:1 G5:2 G5:2 E5:2 D5:2 C5:2 E5:2",
+    "D5:2 D5:1 C#5:1 D5:2 D5:2 B4:2 A4:2 G4:2 B4:1 D5:1",
+    "A4:2 A4:1 D5:1 G4:2 G4:1 D5:1 F#4:2 F#4:1 D5:1 A4:2 A4:1 D5:1",
+    "B4:2 B4:1 D5:1 A4:2 A4:1 D5:1 G4:2 E4:2 G4:1 D5:1 E5:1 F#5:1",
+]
+TREPAK_CHORDS = [("G", "C"), ("D", "G"), ("D7", "D7"), ("G", "D7"), ("G", "C"), ("D", "G"), ("D7", "D7"),
+                 ("G", "G")]
+
+# Dance of the Reed Flutes, D major, 2/4: bars 1-8, two per pattern. Its
+# thirty-second runs become sixteenths and the grace notes are left out.
+REEDS = [
+    "D5 C#5 D5 C#5 D5:2 C#5:2 E5:2 D5 A5 D6 F#6:3",
+    "G6 F#6 G6 F#6 E6 D6 A5 F#5 D5:4 C#6:4",
+    "B5 B4 B4 B4 B4:2 A4:2 B5 B4 B4 B4 B4:2 A4:2",
+    "D6 D5 D5 D5 D5 C#5 E5 D5 D5 C#5 B4 A4 G6:2 E6 G5",
+]
+REEDS_CHORDS = [("D", "D"), ("D", "A7"), ("Em", "A7"), ("D", "A7")]
 
 
 def bass_line(chords, style="march", low=36):
@@ -301,6 +336,43 @@ def jingle(book, name, fps, mel, chords, loop=False, drums=None):
     book.song(name, fps, loop, voices)
 
 
+def trepak_song(book, name, fps):
+    mel = [line(m) for m in TREPAK]
+    form = list(range(8)) * 2
+    ch = [TREPAK_CHORDS[i] for i in form]
+    drums = [line("k:2 h:2 s:2 h:2 k:2 h:2 s:2 h h") if k % 4 != 3 else line(DRUMS["march_fill"])
+             for k in range(len(form))]
+    drums[0] = line(DRUMS["crash"])
+    drums[8] = line(DRUMS["crash"])
+    voices = [
+        voice("lead_a", [mel[i] for i in form], vol=215, pan=-8, sweep=3),
+        voice("balalaika", [arp_line(c, 60, "chord") for c in ch], vol=160, pan=30),
+        voice("bass", [bass_line(c, "march") for c in ch], vol=230),
+        voice("kick", drums, vol=210),
+        voice("balalaika", [octave(mel[i], -1) if k >= 8 else line("-:16") for k, i in enumerate(form)],
+              vol=130, pan=-34, swing=10),
+        voice("celesta", [octave(mel[i], 1) if k >= 8 and k % 2 == 0 else line("-:16")
+                          for k, i in enumerate(form)], vol=100, pan=34),
+    ]
+    book.song(name, fps, True, voices)
+
+
+def reeds_song(book, name, fps):
+    mel = [line(m) for m in REEDS]
+    form = [0, 1, 2, 3, 0, 1, 2, 3]
+    ch = [REEDS_CHORDS[i] for i in form]
+    voices = [
+        voice("reed", [mel[i] for i in form], vol=210, pan=-10, swing=6),
+        voice("pizz", [bass_line(c, "pizz", 40) for c in ch], vol=170, pan=24),
+        voice("bass", [chord_note(c, 0, 38) for c in ch], vol=150),
+        voice("hat", [line(DRUMS["sugar_soft"]) for _ in form], vol=90),
+        voice("reed", [octave(mel[i], -1) if k >= 4 else line("-:16") for k, i in enumerate(form)],
+              vol=120, pan=34),
+        voice("strings", [chord_note(c, 1, 62) for c in ch], vol=90, pan=-30),
+    ]
+    book.song(name, fps, True, voices)
+
+
 def build_songs():
     book = Songbook()
     # order is the cartridge's SONG_* enum
@@ -316,35 +388,48 @@ def build_songs():
            [("A7", "F#7"), ("Am", "Em")], drums=["-:16", "-:16"])                             # 7
     march_song(book, "ending", 5, game=False, lead="lead_b")       # 8 the ending
     sugar_song(book, "board", 6, lead="celesta", octv=0, drums="sugar_soft", game=False)      # 9 boards, names
+    reeds_song(book, "hardnut", 5)                                 # 10 the Tale of the Hard Nut
+    trepak_song(book, "trepak", 3)                                 # 11 Gingerbread Town
     return book
 
 
 # ---- effects: (instrument, note, frames) ... 255 ------------------------------------------
 SFX = [
-    ("jump", [("sfx_blip", 60, 1), ("sfx_blip", 67, 1), ("sfx_blip", 72, 2)]),
-    ("double", [("sfx_blip", 67, 1), ("sfx_blip", 74, 1), ("sfx_blip", 79, 2)]),
-    ("slash", [("sfx_noise", 84, 1), ("sfx_saw", 76, 1), ("sfx_saw", 70, 2)]),
+    ("jump", [("sfx_square", 60, 1), ("sfx_square", 64, 1), ("sfx_square", 67, 1), ("sfx_square", 72, 1),
+              ("sfx_blip", 76, 2)]),
+    ("double", [("sfx_square", 67, 1), ("sfx_square", 72, 1), ("sfx_square", 76, 1), ("sfx_bell", 84, 1),
+                ("sfx_bell", 91, 3)]),
+    ("slash", [("sfx_noise", 90, 1), ("sfx_noise", 84, 1), ("sfx_saw", 76, 1), ("sfx_saw", 70, 1),
+               ("sfx_saw", 64, 2)]),
     ("nut", [("sfx_bell", 88, 2), ("sfx_bell", 95, 4)]),
     ("gold", [("sfx_bell", 72, 1), ("sfx_bell", 76, 1), ("sfx_bell", 79, 1), ("sfx_bell", 84, 1),
-              ("sfx_bell", 88, 1), ("sfx_bell", 91, 1), ("sfx_bell", 96, 4)]),
-    ("plum", [("sfx_bell", 72, 2), ("sfx_bell", 79, 2), ("sfx_bell", 84, 4)]),
-    ("stomp", [("sfx_low", 50, 1), ("sfx_blip", 55, 1), ("sfx_blip", 67, 2)]),
-    ("kill", [("sfx_noise", 64, 1), ("sfx_noise", 55, 2), ("sfx_blip", 48, 2)]),
-    ("hurt", [("sfx_saw", 62, 2), ("sfx_saw", 56, 2), ("sfx_saw", 50, 3)]),
+              ("sfx_bell", 88, 1), ("sfx_bell", 91, 1), ("sfx_bell", 96, 2), ("sfx_chime", 96, 6)]),
+    ("plum", [("sfx_bell", 72, 2), ("sfx_bell", 79, 2), ("sfx_bell", 84, 2), ("sfx_chime", 88, 4)]),
+    ("stomp", [("sfx_low", 50, 1), ("sfx_square", 55, 1), ("sfx_square", 62, 1), ("sfx_blip", 67, 2)]),
+    ("kill", [("sfx_noise", 70, 1), ("sfx_noise", 62, 1), ("sfx_noise", 55, 2), ("sfx_rasp", 48, 2)]),
+    ("hurt", [("sfx_rasp", 64, 1), ("sfx_saw", 62, 2), ("sfx_saw", 56, 2), ("sfx_saw", 50, 3)]),
     ("die", [("sfx_blip", 72, 3), ("sfx_blip", 70, 3), ("sfx_blip", 67, 3), ("sfx_blip", 64, 3),
-             ("sfx_blip", 60, 3), ("sfx_blip", 55, 4), ("sfx_blip", 48, 8)]),
-    ("box", [("sfx_noise", 52, 1), ("sfx_bell", 79, 2), ("sfx_bell", 84, 3)]),
-    ("check", [("sfx_bell", 79, 2), ("sfx_bell", 84, 2), ("sfx_bell", 88, 2), ("sfx_bell", 91, 6)]),
-    ("throw", [("sfx_saw", 70, 1), ("sfx_saw", 75, 2)]),
-    ("splash", [("sfx_noise", 80, 2), ("sfx_noise", 70, 2), ("sfx_noise", 60, 4)]),
-    ("bosshit", [("sfx_low", 45, 2), ("sfx_saw", 52, 2), ("sfx_saw", 45, 4)]),
+             ("sfx_blip", 60, 3), ("sfx_blip", 55, 4), ("sfx_blip", 48, 4), ("sfx_low", 36, 8)]),
+    ("box", [("sfx_noise", 52, 1), ("sfx_low", 45, 1), ("sfx_bell", 79, 2), ("sfx_bell", 84, 3)]),
+    ("check", [("sfx_bell", 79, 2), ("sfx_bell", 84, 2), ("sfx_bell", 88, 2), ("sfx_chime", 91, 8)]),
+    ("throw", [("sfx_saw", 66, 1), ("sfx_saw", 70, 1), ("sfx_saw", 75, 2)]),
+    ("splash", [("sfx_noise", 86, 1), ("sfx_noise", 80, 2), ("sfx_noise", 72, 2), ("sfx_noise", 64, 2),
+                ("sfx_noise", 56, 4)]),
+    ("bosshit", [("sfx_low", 45, 2), ("sfx_rasp", 60, 1), ("sfx_saw", 52, 2), ("sfx_saw", 45, 4)]),
     ("oneup", [("sfx_bell", 72, 2), ("sfx_bell", 76, 2), ("sfx_bell", 79, 2), ("sfx_bell", 84, 2),
-               ("sfx_bell", 79, 2), ("sfx_bell", 84, 2), ("sfx_bell", 88, 6)]),
+               ("sfx_bell", 79, 2), ("sfx_bell", 84, 2), ("sfx_chime", 88, 8)]),
     ("menu", [("sfx_blip", 84, 2)]),
-    ("ok", [("sfx_bell", 79, 2), ("sfx_bell", 86, 4)]),
+    ("ok", [("sfx_bell", 79, 2), ("sfx_chime", 86, 5)]),
     ("land", [("sfx_low", 40, 2)]),
-    ("bossdown", [("sfx_low", 40, 4), ("sfx_low", 36, 4), ("sfx_noise", 50, 6), ("sfx_low", 30, 10)]),
+    ("bossdown", [("sfx_low", 40, 4), ("sfx_rasp", 52, 2), ("sfx_low", 36, 4), ("sfx_noise", 50, 6),
+                  ("sfx_low", 30, 10), ("sfx_chime", 79, 4), ("sfx_chime", 84, 4), ("sfx_chime", 91, 10)]),
     ("peer", [("sfx_bell", 84, 2), ("sfx_bell", 88, 2), ("sfx_bell", 91, 2)]),
+    # added in 1.1
+    ("charge", [("sfx_rasp", 48, 2), ("sfx_low", 40, 2), ("sfx_rasp", 48, 2), ("sfx_low", 40, 2),
+                ("sfx_rasp", 50, 2), ("sfx_low", 42, 3)]),
+    ("squeal", [("sfx_rasp", 84, 1), ("sfx_rasp", 88, 1), ("sfx_rasp", 91, 1), ("sfx_rasp", 86, 2),
+                ("sfx_rasp", 79, 3)]),
+    ("chime", [("sfx_chime", 67, 14), ("sfx_chime", 64, 14), ("sfx_chime", 60, 14), ("sfx_chime", 55, 24)]),
 ]
 
 
