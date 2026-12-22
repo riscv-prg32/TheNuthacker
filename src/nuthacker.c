@@ -45,7 +45,7 @@ void *memcpy(void *dst, const void *src, size_t n) {
 #include "nh_music.h"
 
 #define SCORE_GAME "NUTHACKER"
-#define NET_SIGNATURE "the-nuthacker-1"
+#define NET_SIGNATURE "the-nuthacker-2"   /* 1.1: nine chapters, four stage bits */
 #define TICK_MS 33u
 #define MAX_CATCH_UP 3u
 #define MAX_SPR 64
@@ -57,6 +57,7 @@ void *memcpy(void *dst, const void *src, size_t n) {
 #define IDLE_TO_DEMO 240
 #define MAX_PEERS 7
 #define SNOW_N 36
+#define MAX_BGP 12
 
 enum { APP_TITLE, APP_CARD, APP_PLAY, APP_PAUSE, APP_CLEAR, APP_GAMEOVER, APP_ENDING, APP_BOARD };
 enum { MENU_START, MENU_HERO, MENU_STAGE, MENU_PARTY, MENU_SOUND, MENU_BOARD, MENU_NAME, MENU_COUNT };
@@ -77,6 +78,11 @@ enum { MENU_START, MENU_HERO, MENU_STAGE, MENU_PARTY, MENU_SOUND, MENU_BOARD, ME
 #define C_BLUE 15
 #define C_TITLE 224     /* gold ramp, 16 */
 #define C_TITLE_RED 240 /* red ramp, 16 */
+
+typedef struct {
+    int16_t x, y;
+    uint8_t prop, mirror, layer;
+} bgp_t;
 
 typedef struct {
     int16_t x, y;
@@ -119,6 +125,8 @@ static struct {
     uint32_t row_hash[VIEW_H];
     uint8_t far_top[VIEW_W], mid_top[VIEW_W];
     uint8_t far_kind, mid_kind, sky_flags;
+    bgp_t bgp[MAX_BGP];
+    int bgp_n;
     uint16_t palette[112];          /* the stage's palette, for cycling */
     spr_t spr[MAX_SPR];
     int spr_count;
@@ -218,7 +226,10 @@ static void palette_stage(int stage) {
     }
 }
 
-/* water shimmer (112..127) and twinkling lights (56..61) */
+/* the parlour, the kitchen and the Christmas-tree Wood have flames */
+#define STAGES_WITH_FIRE ((1u << 0) | (1u << 2) | (1u << 5))
+
+/* water shimmer (112..127), twinkling lights (56..61), flames (44..46) */
 static void palette_cycle(uint32_t tick) {
     if ((tick & 3u) == 0) {
         uint16_t first = v.palette[97];
@@ -232,20 +243,32 @@ static void palette_cycle(uint32_t tick) {
         v.palette[45] = first;
         for (int i = 40; i < 46; ++i) prg32_palette_set((uint8_t)(16 + i), v.palette[i]);
     }
+    /* flames of the backdrop props (prop entries 12..14) where a stage has fire */
+    if ((tick % 3u) == 0 && ((STAGES_WITH_FIRE >> v.pal_stage) & 1u)) {
+        uint16_t last = v.palette[30];
+        v.palette[30] = v.palette[29];
+        v.palette[29] = v.palette[28];
+        v.palette[28] = last;
+        for (int i = 28; i < 31; ++i) prg32_palette_set((uint8_t)(16 + i), v.palette[i]);
+    }
 }
 
 /* ---- backgrounds ------------------------------------------------------------ */
 
-enum { BG_NONE, BG_HILLS, BG_TREES, BG_HOUSES, BG_CASTLE, BG_WALL, BG_XMAS, BG_PANEL };
+enum { BG_NONE, BG_HILLS, BG_TREES, BG_HOUSES, BG_CASTLE, BG_WALL, BG_XMAS, BG_PANEL, BG_STONE };
 #define SKY_STARS 1
 #define SKY_MOON 2
 #define SKY_SNOW 4
 #define SKY_SPARKLE 8
 
-static const uint8_t stage_far[NUM_STAGES] = {BG_WALL, BG_PANEL, BG_HILLS, BG_HOUSES, BG_TREES, BG_HOUSES, BG_CASTLE};
-static const uint8_t stage_mid[NUM_STAGES] = {BG_XMAS, BG_NONE, BG_HILLS, BG_HOUSES, BG_TREES, BG_HILLS, BG_TREES};
-static const uint8_t stage_sky[NUM_STAGES] = {SKY_SNOW | SKY_STARS, SKY_SPARKLE, SKY_SPARKLE, SKY_STARS | SKY_MOON | SKY_SNOW,
-                                              SKY_STARS | SKY_SNOW, SKY_SPARKLE, SKY_STARS | SKY_SPARKLE};
+/* parlour, cupboard, kitchen, rooftops, meadow, wood, gingerbread, Bonbonstown, Confectionerbury */
+static const uint8_t stage_far[NUM_STAGES] = {BG_WALL, BG_PANEL, BG_STONE, BG_HOUSES, BG_HILLS,
+                                              BG_TREES, BG_HILLS, BG_HOUSES, BG_CASTLE};
+static const uint8_t stage_mid[NUM_STAGES] = {BG_XMAS, BG_NONE, BG_NONE, BG_HOUSES, BG_HILLS,
+                                              BG_TREES, BG_HOUSES, BG_HILLS, BG_TREES};
+static const uint8_t stage_sky[NUM_STAGES] = {SKY_SNOW | SKY_STARS, SKY_SPARKLE, 0, SKY_STARS | SKY_MOON | SKY_SNOW,
+                                              SKY_SPARKLE, SKY_STARS | SKY_SNOW, SKY_SPARKLE, SKY_SPARKLE,
+                                              SKY_STARS | SKY_SPARKLE};
 
 static int noise1(int x, int seed) {     /* smooth 0..255 over 64-px cells */
     int c = x >> 6, f = x & 63;
@@ -303,19 +326,13 @@ static int layer_top(int kind, int wx, int far) {
         if ((dx & 15) < 7) top -= 6;   /* crenels */
         return top;
     }
-    case BG_WALL: case BG_PANEL:
+    case BG_WALL: case BG_PANEL: case BG_STONE:
         return 0;
     case BG_XMAS: {
         int c = (wx >= 0 ? wx : wx - 511) / 512;
         int dx = wx - c * 512 - 256;
         if (dx < 0) dx = -dx;
-        if (dx > 110) {     /* furniture: a sofa and a little table */
-            int f = (wx >= 0 ? wx : wx - 511) % 512;
-            if (f < 0) f += 512;
-            if (f > 380 && f < 470) return f < 392 || f > 458 ? 140 : 156;
-            if (f > 20 && f < 80) return (f < 26 || f > 74) ? 150 : 150;
-            return 200;
-        }
+        if (dx > 110) return 200;     /* the clock and the fireplace stand here */
         int tier = dx / 3;
         int y = 30 + tier * 3 / 2 + ((dx * 4) % 40);
         if (y < 20 + dx) y = 20 + dx;
@@ -334,6 +351,51 @@ static void bg_prepare(int cam) {
         int m = layer_top(v.mid_kind, mid_scroll + x, 0);
         v.mid_top[x] = (uint8_t)(m > 200 ? 200 : m);
     }
+    /* the painted props of the stage that are in view, far ones first */
+    v.bgp_n = 0;
+    for (int layer = 0; layer < 2; ++layer) {
+        for (int i = prop_start[v.pal_stage]; i < prop_start[v.pal_stage + 1]; ++i) {
+            const uint16_t *pl = prop_place + i * 5;
+            if ((pl[1] & 1u) != (unsigned)layer) continue;
+            int id = pl[0], mirror = (pl[1] >> 1) & 1;
+            int w = prop_w[id] * (mirror ? 2 : 1), period = pl[2];
+            int scroll = layer ? mid_scroll : far_scroll;
+            int sx0 = pl[3] - scroll;     /* the instance at k = 0; step to the first in view */
+            while (sx0 > -w) sx0 -= period;
+            while (sx0 + period <= -w) sx0 += period;
+            for (int sx = sx0; sx < VIEW_W && v.bgp_n < MAX_BGP; sx += period) {
+                if (sx + w <= 0) continue;
+                bgp_t *b = &v.bgp[v.bgp_n++];
+                b->x = (int16_t)sx;
+                b->y = (int16_t)(pl[4] - prop_h[id]);
+                b->prop = (uint8_t)id;
+                b->mirror = (uint8_t)mirror;
+                b->layer = (uint8_t)layer;
+            }
+        }
+    }
+}
+
+/* props over the layers of one row: far props stay behind the middle layer */
+static void props_row(int y) {
+    uint8_t *L = v.line;
+    for (int i = 0; i < v.bgp_n; ++i) {
+        const bgp_t *b = &v.bgp[i];
+        int id = b->prop, h = prop_h[id], sy = y - b->y;
+        if (sy < 0 || sy >= h) continue;
+        int pw = prop_w[id], w = b->mirror ? pw * 2 : pw;
+        const uint8_t *row = prop_px + prop_off[id] + sy * (pw / 2);
+        int x0 = b->x < 0 ? -b->x : 0, x1 = b->x + w > VIEW_W ? VIEW_W - b->x : w;
+        for (int px = x0; px < x1; ++px) {
+            int src = px < pw ? px : 2 * pw - 1 - px;
+            uint8_t byte = row[src >> 1];
+            int nib = (src & 1) ? (byte & 15) : (byte >> 4);
+            if (!nib) continue;
+            int x = b->x + px;
+            if (!b->layer && y >= v.mid_top[x]) continue;
+            L[x] = (uint8_t)(32 + nib);
+        }
+    }
 }
 
 static void bg_stage(int stage) {
@@ -347,11 +409,11 @@ static void bg_stage(int stage) {
 
 static void bg_row(int y, int cam) {
     uint8_t *L = v.line;
-    int skyf = y * 31 * 4 / 199;      /* 0..124, quarter steps of the 32-colour gradient */
+    int skyf = y * 15 * 4 / 199;      /* 0..60, quarter steps of the 16-colour gradient */
     int base = skyf >> 2, frac = skyf & 3;
     static const uint8_t bayer[2][2] = {{0, 2}, {3, 1}};
     int far_scroll = cam / 4, mid_scroll = cam / 2;
-    int far_wall = v.far_kind == BG_WALL || v.far_kind == BG_PANEL;
+    int far_wall = v.far_kind == BG_WALL || v.far_kind == BG_PANEL || v.far_kind == BG_STONE;
     for (int x = 0; x < VIEW_W; ++x) {
         uint8_t c;
         if (y >= v.mid_top[x]) {
@@ -379,7 +441,7 @@ static void bg_row(int y, int cam) {
                         if (wcol < 164 || wcol >= 236 || y < 28 || y >= 106 || wcol == 199 || wcol == 200 || y == 66) {
                             c = 51;
                         } else {
-                            c = (uint8_t)(16 + base / 2);
+                            c = (uint8_t)(16 + base);
                             if ((hash2(wcol + (int)(game.tick / 3u), y - (int)(game.tick / 2u)) % 97u) == 0) c = 1;
                         }
                     } else if (y >= 140) {
@@ -387,6 +449,24 @@ static void bg_row(int y, int cam) {
                     } else {
                         c = (uint8_t)(((wx >> 3) & 1) ? 49 : 48);
                         if (((wx + (y / 12) * 4) & 7) == 0 && (y % 12) == 3) c = 50;
+                    }
+                } else if (v.far_kind == BG_STONE) {
+                    /* the kitchen's stone wall, with tall arched windows on the night */
+                    int wcol = wx % 320;
+                    if (wcol < 0) wcol += 320;
+                    int ax = wcol - 200;
+                    int arch = ax >= -18 && ax < 18 && y >= 26 && y < 112 &&
+                               (y >= 44 || (ax * ax) < (y - 26) * 36);
+                    if (arch) {
+                        int frame = ax == -18 || ax == 17 || ax == 0 || y == 111 || y == 70;
+                        c = (uint8_t)(frame ? 48 : 16 + (y - 26) / 6);
+                        if (!frame && (hash2(wcol, y) % 61u) == 0) c = 1;
+                    } else {
+                        int row = y / 12, bx = (wx + (row & 1) * 14) % 28;
+                        if (bx < 0) bx += 28;
+                        uint32_t hh = hash2((wx + (row & 1) * 14) / 28, row);
+                        c = (uint8_t)((y % 12) == 0 || bx == 0 ? 48 : ((y % 12) == 1 ? 51 : 49 + (hh & 1u)));
+                        if (y >= 150) c = (uint8_t)(y == 150 ? 51 : 48);
                     }
                 } else {
                     /* wooden panels of the cupboard */
@@ -404,7 +484,7 @@ static void bg_row(int y, int cam) {
             }
         } else {
             int b = base + (frac > bayer[y & 1][x & 1] ? 1 : 0);
-            c = (uint8_t)(16 + (b > 31 ? 31 : b));
+            c = (uint8_t)(16 + (b > 15 ? 15 : b));
             if ((v.sky_flags & SKY_STARS) && y < 110) {
                 uint32_t h = hash2(x + cam / 16, y);
                 if ((h % 300u) == 0) c = (uint8_t)(((h >> 9) + game.tick / 8u) % 3u == 0 ? 60 : 1);
@@ -607,6 +687,7 @@ static void render(int cam, int with_tiles) {
     bg_prepare(cam);
     for (int y = 0; y < VIEW_H; ++y) {
         bg_row(y, cam);
+        props_row(y);
         if (with_tiles) tiles_row(y, cam);
         sprites_row(y);
         snow_row(y);
@@ -714,8 +795,8 @@ static void net_tick(void) {
     const hero_t *h = &game.hero;
     int px = (int)(h->x >> FP), py = (int)(h->y >> FP);
     uint16_t sprite = (uint16_t)((h->hero << 15) | ((game.stage & 7u) << 12) | ((hero_frame_index() & 15) << 8) |
-                                 (h->dir << 7) | (h->dead ? 1u : 0u) | (h->invinc ? 2u : 0u) |
-                                 (v.app == APP_PLAY ? 4u : 0u));
+                                 (h->dir << 7) | ((game.stage & 8u) ? 8u : 0u) | (h->dead ? 1u : 0u) |
+                                 (h->invinc ? 2u : 0u) | (v.app == APP_PLAY ? 4u : 0u));
     uint32_t s10 = game.score / 10u;
     prg32_multiplayer_set_local_state((int16_t)px, (int16_t)py, sprite, (uint16_t)(s10 > 65535u ? 65535u : s10));
     prg32_multiplayer_set_input(v.prev_in & 0x3fu);
@@ -731,7 +812,7 @@ static void net_tick(void) {
         p->x = st.x;
         p->y = st.y;
         p->hero = (uint8_t)(st.sprite >> 15);
-        p->stage = (uint8_t)((st.sprite >> 12) & 7u);
+        p->stage = (uint8_t)(((st.sprite >> 12) & 7u) | (st.sprite & 8u));
         p->frame = (uint8_t)((st.sprite >> 8) & 15u);
         p->flip = (uint8_t)((st.sprite >> 7) & 1u);
         p->state = (uint8_t)(st.sprite & 7u);
@@ -763,7 +844,8 @@ static void play_events(uint32_t ev) {
     if (ev & EV_DIE) nh_sfx(m, SFX_DIE, pan);
     else if (ev & EV_HURT) nh_sfx(m, SFX_HURT, pan);
     if (ev & EV_BOSSDOWN) nh_sfx(m, SFX_BOSSDOWN, 0);
-    else if (ev & EV_BOSSHIT) nh_sfx(m, SFX_BOSSHIT, 0);
+    else if (ev & EV_BOSSHIT) nh_sfx(m, game.stage == NUM_STAGES - 1 ? SFX_BOSSHIT : SFX_SQUEAL, 0);
+    if (ev & EV_CHARGE) nh_sfx(m, SFX_CHARGE, pan);
     if (ev & EV_1UP) nh_sfx(m, SFX_ONEUP, pan);
     else if (ev & EV_GOLD) nh_sfx(m, SFX_GOLD, pan);
     else if (ev & EV_PLUM) nh_sfx(m, SFX_PLUM, pan);
@@ -782,8 +864,8 @@ static void play_events(uint32_t ev) {
 }
 
 static int stage_song(int stage) {
-    static const uint8_t songs[NUM_STAGES] = {SONG_PARLOUR, SONG_PARLOUR, SONG_MEADOW, SONG_ROOFTOPS,
-                                              SONG_MEADOW, SONG_BONBON, SONG_BONBON};
+    static const uint8_t songs[NUM_STAGES] = {SONG_PARLOUR, SONG_PARLOUR, SONG_HARDNUT, SONG_ROOFTOPS,
+                                              SONG_MEADOW, SONG_MEADOW, SONG_TREPAK, SONG_BONBON, SONG_BONBON};
     return songs[stage];
 }
 
@@ -798,21 +880,32 @@ static void music_for(int song) {
 /* ---- the scenes -------------------------------------------------------------------- */
 
 static const char card_text[NUM_STAGES][4][40] = {
-    {"CHAPTER I: CHRISTMAS EVE", "AT MIDNIGHT THE CLOCK WHIRRS, AND THE", "MICE POUR OUT OF THE PARLOUR FLOOR.",
-     "GUARD MARY'S PRESENTS, NUTCRACKER!"},
+    {"CHAPTER I: CHRISTMAS EVE", "AT MIDNIGHT THE GILT OWL DROPS ITS", "WINGS, AND THE MICE POUR OUT OF",
+     "THE FLOOR. GUARD MARY'S PRESENTS!"},
     {"CHAPTER II: THE GLASS CUPBOARD", "THE SEVEN-HEADED MOUSE KING LEADS", "HIS ARMY UP THE SHELVES OF TOYS.",
-     "CLIMB TO THE CLOTHES-PRESS!"},
-    {"CHAPTER III: SUGAR-CANDY MEADOW", "UP THE SLEEVES OF THE FUR CLOAK LIES", "THE KINGDOM OF THE TOYS.",
-     "ON TO THE ALMOND AND RAISIN GATE!"},
+     "BEWARE THE MOUSE CAVALRY!"},
+    {"CHAPTER III: THE HARD NUT", "GODFATHER DROSSELMEIER TELLS HOW", "DAME MOUSERINKS ATE THE KING'S BACON.",
+     "BEAT HER IN THE ROYAL KITCHEN!"},
     {"INTERLUDE: MURR'S ROOFTOPS", "MURR, THE EDUCATED TOM-CAT, AUTHOR OF", "'ON MOUSE-TRAPS', KNOWS EVERY ROOF.",
-     "CROSS THE TOWN BY MOONLIGHT!"},
-    {"CHAPTER IV: CHRISTMAS-TREE WOOD", "GOLD AND SILVER FRUIT HANG HERE, AND", "THE LITTLE LAMPS HOP AND DANCE.",
-     "FOLLOW THE ORANGE-BROOK!"},
-    {"CHAPTER V: BONBONSTOWN", "THE FLY-SULTAN'S ARMY BESIEGES THE", "TOWN ON THE LEMONADE STREAM.",
+     "RUN TO MIESMIES BY MOONLIGHT!"},
+    {"CHAPTER IV: SUGAR-CANDY MEADOW", "UP THE SLEEVE OF THE FUR CLOAK LIES", "THE KINGDOM OF THE DOLLS.",
+     "ON TO THE ALMOND AND RAISIN GATE!"},
+    {"CHAPTER V: CHRISTMAS-TREE WOOD", "GOLD AND SILVER FRUIT HANG HERE, AND", "THE LITTLE LAMPS HOP AND DANCE.",
+     "FOLLOW THE ORANGE BROOK!"},
+    {"CHAPTER VI: GINGERBREAD TOWN", "ON THE ORANGE BROOK THE HONEST", "GINGERBREAD FOLK ARE UNDER SIEGE.",
+     "DRIVE OUT THE MICE!"},
+    {"CHAPTER VII: BONBONSTOWN", "THE FLY-SULTAN'S ARMY BESIEGES THE", "TOWN ON THE LEMONADE STREAM.",
      "RIDE THE BONBONS ACROSS!"},
-    {"CHAPTER VI: CONFECTIONERBURY", "SAIL THE ROSE LAKE ON THE SWANS. THE", "MOUSE KING WAITS WITH SEVEN CROWNS.",
-     "CRACK THE HARD NUT AT LAST!"},
+    {"CHAPTER VIII: CONFECTIONERBURY", "SAIL THE ROSE LAKE ON THE SWANS. AT", "THE MARZIPAN CASTLE THE MOUSE KING",
+     "WAITS WITH SEVEN CROWNS. ON GUARD!"},
 };
+
+/* who waits at the end of each chapter, and who joins the hero on its card */
+static int exit_frame(int stage) {
+    return stage == 2 ? SPR_PIRLIPAT : (stage == 3 ? SPR_MIES : SPR_MARY);
+}
+static const uint8_t card_guest[NUM_STAGES] = {SPR_DROSS, SPR_KING, SPR_QUEEN, SPR_MIES, SPR_MARY,
+                                               SPR_MARY, SPR_CAVALRY, SPR_FLY, SPR_KING};
 
 static void go(int app) {
     v.app = (uint8_t)app;
@@ -828,6 +921,7 @@ static void begin_stage(int stage) {
     go(APP_CARD);
     music_for(SONG_CLEAR);
     nh_music_stop(&v.music);
+    if (stage == 0) nh_sfx(&v.music, SFX_CHIME, 0);   /* the clock strikes midnight */
 }
 
 static void start_play_stage(void) {
@@ -844,14 +938,17 @@ static void new_game(int demo, int stage) {
     if (!demo && v.prefs.party) net_join();
     if (demo && stage == NUM_STAGES - 1) {
         /* the attract demo of the last chapter goes straight to the Mouse King */
-        int px = (int)game.width * TILE - VIEW_W - 110;
-        int tx = px / TILE;
-        for (int ty = 1; ty < LEVEL_H; ++ty) {
-            if ((nh_flags(&game, tx, ty) & TF_SOLID) && !(nh_flags(&game, tx, ty - 1) & TF_SOLID)) {
-                nh_hero_place(&game, (int32_t)px * (1 << FP), (int32_t)(ty * TILE - game.hero.h) * (1 << FP));
-                game.hero.hurt = 0;
-                game.cam_x = px - 100;
-                break;
+        int placed = 0;
+        for (int tx = ((int)game.width * TILE - VIEW_W - 110) / TILE; tx < game.width && !placed; ++tx) {
+            int px = tx * TILE;      /* the first firm ground before the arena */
+            for (int ty = 1; ty < LEVEL_H; ++ty) {
+                if ((nh_flags(&game, tx, ty) & TF_SOLID) && !(nh_flags(&game, tx, ty - 1) & TF_SOLID)) {
+                    nh_hero_place(&game, (int32_t)px * (1 << FP), (int32_t)(ty * TILE - game.hero.h) * (1 << FP));
+                    game.hero.hurt = 0;
+                    game.cam_x = px - 100;
+                    placed = 1;
+                    break;
+                }
             }
         }
     }
@@ -912,7 +1009,7 @@ static void add_play_sprites(void) {
             const ent_t *e = &game.e[i];
             if (e->type == ET_NONE) continue;
             int ex = (int)(e->x >> FP) - cam, ey = (int)(e->y >> FP) + oy;
-            int enemy = e->type <= ET_KING && e->type >= ET_MOUSE;
+            int enemy = nh_is_enemy(e->type);
             if ((pass == 0) == enemy) continue;
             int bob = ((game.tick + (uint32_t)i * 5u) / 6u) % 4u == 1 ? -1 : (((game.tick + (uint32_t)i * 5u) / 6u) % 4u == 3 ? 1 : 0);
             switch (e->type) {
@@ -922,6 +1019,16 @@ static void add_play_sprites(void) {
             case ET_GRENADIER:
                 spr_add(SPR_MOUSE + (e->state == 1 ? 3 : 2), ex - 2, ey - 3, e->dir, e->state == 3 ? 1 : 0, 1);
                 break;
+            case ET_CAVALRY:
+                spr_add(SPR_CAVALRY + ((e->anim / (e->state == 1 ? 2 : 5)) & 1), ex - 4, ey - 6, e->dir,
+                        e->state == 3 ? 1 : 0, 1);
+                break;
+            case ET_QUEEN: {
+                int flash = e->state == 2 && (e->timer & 2);
+                int fr = e->state == 2 ? 2 : (e->vy ? 1 : ((e->anim / 10) & 1));
+                spr_add(SPR_QUEEN + fr, ex - 4, ey - 4, e->dir, flash, 1);
+                break;
+            }
             case ET_FLY:
                 spr_add(SPR_FLY + ((e->anim / 2) & 1), ex - 2, ey - 2, !e->dir, 0, 1);
                 break;
@@ -961,7 +1068,7 @@ static void add_play_sprites(void) {
                 spr_add(SPR_SWAN, ex, ey - 9, 0, 0, 1);
                 break;
             case ET_EXIT:
-                spr_add(SPR_MARY, ex - 1, ey, 1, 0, 1);
+                spr_add(exit_frame(game.stage), ex - 1, ey + 24 - spr_h[exit_frame(game.stage)], 1, 0, 1);
                 if ((game.tick & 31u) < 10) spr_add(SPR_FX + 2, ex + 12, ey - 6, 0, 0, 1);
                 break;
             case ET_CROWN:
@@ -1021,9 +1128,11 @@ static void add_hud(void) {
         if (!game.boss_lock) text_center(16, card_text[game.stage][0], C_CREAM, 1, 0);
     }
     if (game.boss_lock && game.boss_hp > 0) {
-        text_add(84, 16, "MOUSE KING", C_RED, 1, 0);
+        int queen = game.stage != NUM_STAGES - 1;
+        text_add(queen ? 52 : 84, 16, queen ? "DAME MOUSERINKS" : "MOUSE KING", C_RED, 1, 0);
         for (int k = 0; k < game.boss_max; ++k)
-            spr_add(SPR_CROWN, 168 + k * 9, 17, 0, k < game.boss_hp ? 0 : 2, 1);
+            spr_add(queen ? SPR_FX + (k < game.boss_hp ? 3 : 4) : SPR_CROWN, 184 + k * 9, 17, 0,
+                    !queen && k >= game.boss_hp ? 2 : 0, 1);
     }
 }
 
@@ -1096,6 +1205,7 @@ static void draw_title(void) {
     spr_add(SPR_NUT + ((t / 10) % 4 == 0 ? 0 : ((t / 10) % 4)), 8, 92, 0, v.prefs.hero == HERO_NUT ? 0 : 2, 2);
     spr_add(SPR_MURR + ((t / 8) % 4), 264, 150, 1, v.prefs.hero == HERO_MURR ? 0 : 2, 2);
     spr_add(SPR_MARY, 276, 100, 1, 0, 1);
+    spr_add(SPR_DROSS, 292, 92 + ((t / 30) & 1), 1, 0, 1);
     /* the Mouse King peeking in from the corner */
     spr_add(SPR_KING + ((t / 12) & 1), 12, 146 + ((t / 24) & 1), 0, 0, 1);
     panel.x0 = 62;
@@ -1128,12 +1238,19 @@ static void draw_card(void) {
     int st = v.card_stage;
     panel.x0 = 8;
     panel.x1 = 312;
-    panel.y0 = 40;
-    panel.y1 = 150;
-    text_center(50, card_text[st][0], C_TITLE, 1, 1);
+    panel.y0 = 20;
+    panel.y1 = 120;
+    text_center(32, card_text[st][0], C_TITLE, 1, 1);
     for (int i = 1; i < 4; ++i)
-        text_center(72 + i * 14, card_text[st][i], i == 3 ? C_GOLD : C_WHITE, 1, 0);
-    spr_add((game.hero.hero ? SPR_MURR : SPR_NUT) + 1 + (v.app_tick / 8) % 3, 140, 62, 0, 0, 2);
+        text_center(52 + i * 14, card_text[st][i], i == 3 ? C_GOLD : C_WHITE, 1, 0);
+    /* the hero walks in from the left; who waits in this chapter stands on the right */
+    int hero_h = game.hero.hero ? 16 : 24;
+    spr_add((game.hero.hero ? SPR_MURR : SPR_NUT) + 1 + (v.app_tick / 8) % 3, 48, 194 - hero_h * 2, 0, 0, 2);
+    {
+        int g = card_guest[st], gw = spr_w[g], gh = spr_h[g];
+        int sc = gw > 30 ? 1 : 2;
+        spr_add(g, 248 + (32 - gw * sc) / 2, 194 - gh * sc, 1, 0, sc);
+    }
     if (v.app_tick > 30 && (v.app_tick & 16)) text_center(160, "PRESS A", C_LGREY, 1, 0);
     render((int)(v.app_tick * 2), 0);
 }
@@ -1224,14 +1341,20 @@ static void draw_ending(void) {
     v.spr_count = 0;
     v.text_count = 0;
     int t = v.app_tick;
+    panel.x0 = 8;
+    panel.x1 = 312;
+    panel.y0 = 6;
+    panel.y1 = 80;
     text_center(14, "THE MOUSE KING IS DEFEATED!", C_TITLE, 1, 1);
-    text_center(32, "THE NUTCRACKER LAYS THE SEVEN CROWNS", C_WHITE, 1, 0);
-    text_center(44, "AT MARY'S FEET. IN CONFECTIONERBURY", C_WHITE, 1, 0);
-    text_center(56, "SHE IS CROWNED QUEEN OF TOYLAND,", C_WHITE, 1, 0);
-    text_center(68, "AND MURR WRITES IT ALL DOWN.", C_WHITE, 1, 0);
-    spr_add(SPR_NUT + 0, 110, 100, 0, 0, 2);
-    spr_add(SPR_MARY, 170, 100, 1, 0, 2);
-    spr_add(SPR_MURR + ((t / 8) % 4), 210, 120, 1, 0, 2);
+    text_center(32, "THE SPELL IS BROKEN: THE NUTCRACKER", C_WHITE, 1, 0);
+    text_center(44, "IS YOUNG DROSSELMEIER AGAIN. HE LAYS", C_WHITE, 1, 0);
+    text_center(56, "THE SEVEN CROWNS AT MARY'S FEET, AND", C_WHITE, 1, 0);
+    text_center(68, "SHE IS QUEEN OF THE MARZIPAN CASTLE.", C_WHITE, 1, 0);
+    spr_add(t < 60 && (t & 4) ? SPR_NUT : SPR_YOUNG, 100, t < 60 && (t & 4) ? 100 : 96, 0, 0, 2);
+    spr_add(SPR_MARY, 150, 100, 1, 0, 2);
+    spr_add(SPR_DROSS, 40, 104, 0, 0, 2);
+    spr_add(SPR_MURR + ((t / 8) % 4), 196, 120, 1, 0, 2);
+    spr_add(SPR_MIES, 250, 120, 1, 0, 2);
     for (int k = 0; k < 7; ++k) spr_add(SPR_CROWN, 100 + k * 18, 160 + ((t / 6 + k) % 4 == 0 ? -2 : 0), 0, 0, 1);
     if (t > 90 && (t & 16)) text_center(184, "THE END - PRESS A", C_GOLD, 1, 0);
     render(t, 0);
@@ -1344,7 +1467,7 @@ static void menu_change(int dir) {
 }
 
 /* the attract demo: the meadow, the rooftops, the Mouse King, then the rest */
-static const uint8_t demo_order[NUM_STAGES] = {2, 3, 6, 4, 5, 1, 0};
+static const uint8_t demo_order[NUM_STAGES] = {4, 3, 8, 6, 2, 5, 7, 1, 0};
 
 static void tick_title(uint32_t in, uint32_t pr) {
     v.title_scroll += 3;

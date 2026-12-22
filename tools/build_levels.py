@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lay out the seven stages of The Nuthacker.
+"""Lay out the nine stages of The Nuthacker.
 
   python3 tools/build_levels.py          writes src/gen/levels.inc
   python3 tools/build_levels.py --check  also proves every stage can be crossed
@@ -30,7 +30,7 @@ ONEWAY = {PLAT, PLAT2}
 
 # entity types (the cartridge's ET_* enum)
 ENT = dict(MOUSE=1, GRENADIER=2, HOPPER=3, FLY=4, KING=5, WALNUT=6, GOLDNUT=7, PLUM=8, CANDLE=9,
-           RAFT=10, SWAN=11, LIFT=12, EXIT=13)
+           RAFT=10, SWAN=11, LIFT=12, EXIT=13, CAVALRY=19, QUEEN=20)
 
 # jump envelope of the slower hero (the Nutcracker), in tiles
 MAX_GAP = 4        # horizontal tiles cleared from a running jump
@@ -260,7 +260,7 @@ def build(width, seed, style):
             x += 1
         for y in range(H - 1 - h):
             s.put(width - 1, y, BRICK)
-        s.ent("KING", width - 8, H - 4 - h)
+        s.ent(style["arena"], width - 8, H - 4 - h)
         s.ent("PLUM", start + 3, H - 3 - h)
     else:
         while x < width:
@@ -279,20 +279,29 @@ STYLES = [
          block=BLOCK, blocktop=BLOCK2),
     dict(name="glass cupboard", seed=1892, width=160,
          sections={"flat": 3, "step": 3, "pit": 2, "shelves": 3, "blocks": 3, "stairs": 2, "hazard": 2},
-         enemies=["MOUSE", "GRENADIER", "MOUSE"], decor=[DEC1, DEC2, DEC3], plat=[PLAT2, PLAT],
+         enemies=["MOUSE", "GRENADIER", "MOUSE", "CAVALRY"], decor=[DEC1, DEC2, DEC3], plat=[PLAT2, PLAT],
          block=BLOCK2, blocktop=BLOCK),
-    dict(name="sugar meadow", seed=61, width=170,
-         sections={"flat": 4, "step": 3, "pit": 2, "shelves": 2, "blocks": 3, "stairs": 2, "hazard": 2},
-         enemies=["MOUSE", "HOPPER", "GRENADIER"], decor=[DEC1, DEC2, DEC3], plat=[PLAT, PLAT2],
-         block=BLOCK, blocktop=BRICKTOP, water=False),
+    dict(name="the hard nut", seed=1776, width=170, end=26,
+         sections={"flat": 4, "step": 3, "pit": 2, "shelves": 3, "blocks": 3, "stairs": 2, "hazard": 3},
+         enemies=["MOUSE", "HOPPER", "MOUSE", "GRENADIER"], decor=[DEC1, DEC2, DEC3], plat=[PLAT, PLAT2],
+         block=BLOCK, blocktop=BLOCK2, water=True, arena="QUEEN"),
     dict(name="murr's rooftops", seed=79, width=170,
          sections={"flat": 3, "step": 4, "pit": 3, "shelves": 2, "blocks": 2, "chimney": 3, "hazard": 1},
          enemies=["MOUSE", "HOPPER", "MOUSE"], decor=[DEC1, DEC2, DEC3], plat=[PLAT, PLAT2],
          block=BRICK, blocktop=BRICKTOP),
+    dict(name="sugar meadow", seed=61, width=170,
+         sections={"flat": 4, "step": 3, "pit": 2, "shelves": 2, "blocks": 3, "stairs": 2, "hazard": 2},
+         enemies=["MOUSE", "HOPPER", "GRENADIER"], decor=[DEC1, DEC2, DEC3], plat=[PLAT, PLAT2],
+         block=BLOCK, blocktop=BRICKTOP, water=False),
     dict(name="christmas-tree wood", seed=62, width=180,
          sections={"flat": 4, "step": 3, "pit": 3, "shelves": 2, "blocks": 2, "stairs": 2, "hazard": 2, "fly": 1},
          enemies=["MOUSE", "HOPPER", "GRENADIER"], decor=[DEC1, DEC2, DEC3], plat=[PLAT2, PLAT],
          block=BLOCK, blocktop=BRICKTOP, water=True),
+    dict(name="gingerbread town", seed=1817, width=184,
+         sections={"flat": 4, "step": 3, "pit": 3, "shelves": 2, "blocks": 3, "stairs": 2, "hazard": 2,
+                   "raft": 2},
+         enemies=["MOUSE", "CAVALRY", "GRENADIER", "HOPPER"], decor=[DEC1, DEC2, DEC3], plat=[PLAT, PLAT2],
+         block=BLOCK, blocktop=BRICKTOP, water=True, raft="RAFT"),
     dict(name="bonbonstown", seed=63, width=190,
          sections={"flat": 3, "step": 2, "pit": 2, "shelves": 2, "blocks": 2, "stairs": 2, "hazard": 1,
                    "fly": 3, "raft": 3, "lift": 1},
@@ -301,8 +310,8 @@ STYLES = [
     dict(name="confectionerbury", seed=65, width=176, end=26,
          sections={"flat": 3, "step": 2, "pit": 2, "shelves": 2, "blocks": 2, "stairs": 2, "hazard": 2,
                    "fly": 2, "raft": 3, "lift": 1},
-         enemies=["MOUSE", "GRENADIER", "HOPPER"], decor=[DEC1, DEC2, DEC3], plat=[PLAT, PLAT2],
-         block=BLOCK, blocktop=BRICKTOP, water=True, raft="SWAN", lift=True, arena=True),
+         enemies=["MOUSE", "GRENADIER", "HOPPER", "CAVALRY"], decor=[DEC1, DEC2, DEC3], plat=[PLAT, PLAT2],
+         block=BLOCK, blocktop=BRICKTOP, water=True, raft="SWAN", lift=True, arena="KING"),
 ]
 
 
