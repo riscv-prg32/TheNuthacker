@@ -72,13 +72,13 @@ SCRIPTS = {
     ],
     # A minute of the real thing: the title with the March, then the attract
     # mode, in which the game's own autopilot plays on the firmware: the
-    # Sugar-candy Meadow, Murr's Rooftops and the fight with the Mouse King.
+    # Nuremberg market, the Lake of Almond Milk and the battle with the Mouse King.
     "preview60": [
         *BOOT,
         (0.3, "rec", None),
         (4.0, "shot", "title60"),
-        (12.0, "shot", "meadow60"),
-        (14.0, "shot", "rooftops60"),
+        (9.0, "shot", "nuremberg60"),
+        (8.0, "shot", "lake60"),
         (16.0, "shot", "boss60"),
         (12.0, "wait", None),
         (6.0, "wait", None),

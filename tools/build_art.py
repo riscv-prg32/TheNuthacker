@@ -77,7 +77,7 @@ FIXED = [
 ]
 
 # ---- sprite palettes (16 each, entry 0 unused: transparent) --------------------
-P_NUT = [(0, 0, 0), (26, 12, 30), (84, 40, 120), (146, 92, 196), (196, 156, 236), (252, 252, 252),
+P_NUT = [(0, 0, 0), (30, 8, 14), (128, 10, 26), (218, 26, 40), (255, 112, 96), (252, 252, 252),
          (190, 196, 220), (255, 212, 170), (220, 150, 110), (222, 32, 44), (34, 30, 44), (96, 92, 112),
          (176, 118, 60), (112, 70, 32), (255, 208, 60), (210, 232, 255)]
 P_MURR = [(0, 0, 0), (26, 18, 18), (86, 74, 72), (150, 132, 120), (204, 186, 168), (246, 246, 246),
@@ -139,7 +139,22 @@ STAGES = [
               (200, 200, 220), (120, 120, 140), (190, 230, 255), (150, 100, 60), (90, 60, 34)),
         D=sub(*gradient([(0, (100, 150, 200)), (1, (230, 250, 255))], 15)),
     ),
-    dict(  # 3. The Tale of the Hard Nut: the King's kitchen, the night of the sausages
+    dict(  # 3. Mouseolia: the kingdom of the mice under the parlour floor
+        name="MOUSEOLIA",
+        sky=[(0, (10, 14, 18)), (0.6, (22, 40, 38)), (1, (48, 78, 56))],
+        far=ramp((20, 28, 30), (52, 66, 60), 4), mid=ramp((14, 18, 20), (40, 50, 44), 4),
+        lights=[(170, 255, 120), (255, 220, 110), (120, 230, 160), (255, 190, 80),
+                (210, 255, 170), (90, 200, 130), (255, 250, 200), (30, 50, 40)],
+        A=sub((12, 16, 18), (44, 50, 46), (72, 82, 70), (104, 118, 96), (146, 166, 124), (190, 220, 150),
+              (28, 34, 32)),
+        B=sub((26, 16, 10), (84, 54, 30), (128, 86, 48), (180, 130, 74), (255, 212, 62), (190, 128, 20),
+              (255, 250, 200), (220, 206, 160), (176, 158, 112), (120, 104, 70), (190, 150, 40), (255, 222, 100),
+              (170, 40, 50), (236, 232, 206)),
+        C=sub((14, 12, 14), (74, 44, 36), (112, 70, 54), (156, 104, 78), (210, 60, 50), (255, 212, 62),
+              (180, 190, 180), (106, 116, 110), (180, 220, 190), (130, 92, 54), (80, 56, 34)),
+        D=sub(*gradient([(0, (30, 70, 40)), (0.6, (80, 150, 60)), (1, (190, 240, 110))], 15)),
+    ),
+    dict(  # 4. The Tale of the Hard Nut: the King's kitchen, the night of the sausages
         name="THE HARD NUT",
         sky=[(0, (26, 18, 24)), (0.6, (66, 40, 38)), (1, (120, 66, 44))],
         far=ramp((48, 42, 50), (92, 84, 90), 4), mid=ramp((36, 26, 24), (78, 56, 40), 4),
@@ -154,7 +169,21 @@ STAGES = [
               (200, 200, 220), (120, 120, 140), (190, 230, 255), (150, 100, 60), (90, 60, 34)),
         D=sub(*gradient([(0, (110, 56, 18)), (0.6, (200, 120, 40)), (1, (255, 200, 110))], 15)),
     ),
-    dict(  # 4. Murr's rooftops: the educated cat's town under the snow
+    dict(  # 5. Nuremberg: the Christmas market, where the nut Crackatook is found
+        name="NUREMBERG MARKET",
+        sky=[(0, (24, 26, 70)), (0.55, (96, 60, 120)), (1, (240, 150, 110))],
+        far=ramp((60, 50, 100), (104, 84, 140), 4), mid=ramp((44, 28, 48), (96, 62, 70), 4),
+        lights=[(255, 226, 120), (255, 190, 80), (255, 90, 80), (255, 240, 180),
+                (255, 210, 110), (130, 230, 140), (255, 255, 255), (70, 40, 40)],
+        A=sub((44, 30, 34), (96, 66, 60), (150, 110, 92), (214, 220, 240), (240, 246, 255), (255, 255, 255),
+              (66, 44, 44)),
+        B=sub((30, 10, 14), (20, 92, 60), (36, 146, 88), (120, 214, 140), (255, 212, 62), (190, 128, 20),
+              (255, 250, 200), (190, 30, 44), (250, 96, 90), (240, 236, 220), (60, 110, 200)),
+        C=sub((26, 14, 16), (110, 40, 36), (164, 66, 52), (212, 110, 80), (230, 40, 52), (255, 212, 62),
+              (214, 220, 240), (130, 130, 160), (190, 230, 255), (150, 100, 60), (90, 60, 34)),
+        D=sub(*gradient([(0, (90, 130, 200)), (1, (230, 246, 255))], 15)),
+    ),
+    dict(  # 6. Murr's rooftops: the educated cat's town under the snow
         name="MURR'S ROOFTOPS",
         sky=[(0, (8, 10, 34)), (0.5, (24, 32, 76)), (1, (60, 70, 120))],
         far=ramp((30, 34, 70), (52, 58, 100), 4), mid=ramp((18, 18, 40), (40, 40, 70), 4),
@@ -168,7 +197,7 @@ STAGES = [
               (60, 60, 70), (140, 140, 150)),
         D=sub(*gradient([(0, (30, 40, 80)), (1, (160, 180, 240))], 15)),
     ),
-    dict(  # 5. Sugar-candy Meadow and the Almond and Raisin Gate
+    dict(  # 7. Sugar-candy Meadow and the Almond and Raisin Gate
         name="SUGAR-CANDY MEADOW",
         sky=[(0, (120, 170, 255)), (0.55, (200, 210, 255)), (1, (255, 214, 236))],
         far=ramp((210, 160, 220), (240, 200, 240), 4), mid=ramp((140, 200, 160), (190, 240, 200), 4),
@@ -182,7 +211,7 @@ STAGES = [
               (230, 50, 60), (255, 255, 255), (90, 200, 120), (200, 120, 255), (255, 220, 90)),
         D=sub(*gradient([(0, (255, 120, 20)), (1, (255, 230, 140))], 15)),
     ),
-    dict(  # 6. Christmas-tree Wood: gold and silver fruit, hopping lamps
+    dict(  # 8. Christmas-tree Wood: gold and silver fruit, hopping lamps
         name="CHRISTMAS-TREE WOOD",
         sky=[(0, (20, 30, 60)), (0.5, (60, 50, 110)), (1, (200, 110, 120))],
         far=ramp((30, 60, 70), (50, 90, 90), 4), mid=ramp((12, 44, 34), (30, 80, 56), 4),
@@ -196,7 +225,21 @@ STAGES = [
               (255, 212, 62), (200, 200, 220), (90, 60, 34), (150, 100, 60)),
         D=sub(*gradient([(0, (220, 100, 20)), (1, (255, 220, 120))], 15)),
     ),
-    dict(  # 7. Gingerbread Town on the Orange Brook
+    dict(  # 9. The Lake of Almond Milk by moonlight, with the swans
+        name="LAKE OF ALMOND MILK",
+        sky=[(0, (10, 30, 70)), (0.5, (30, 96, 130)), (1, (170, 220, 210))],
+        far=ramp((40, 90, 120), (90, 150, 160), 4), mid=ramp((20, 60, 84), (56, 116, 124), 4),
+        lights=[(255, 255, 230), (200, 240, 255), (255, 220, 170), (255, 255, 255),
+                (180, 255, 230), (255, 240, 200), (220, 220, 255), (30, 60, 80)],
+        A=sub((30, 40, 60), (96, 84, 96), (150, 134, 140), (206, 192, 188), (150, 220, 210),
+              (210, 255, 240), (255, 255, 255), (170, 200, 255), (90, 170, 170)),
+        B=sub((24, 40, 70), (50, 120, 180), (110, 180, 230), (200, 232, 255), (255, 255, 255),
+              (150, 112, 80), (206, 164, 120), (250, 226, 190), (90, 64, 50)),
+        C=sub((30, 40, 56), (130, 120, 130), (186, 176, 180), (236, 230, 226), (60, 80, 130),
+              (80, 130, 220), (255, 255, 255), (120, 210, 190), (170, 160, 255), (255, 240, 190)),
+        D=sub(*gradient([(0, (190, 170, 150)), (0.6, (240, 228, 208)), (1, (255, 255, 250))], 15)),
+    ),
+    dict(  # 10. Gingerbread Town on the Orange Brook
         name="GINGERBREAD TOWN",
         sky=[(0, (100, 140, 236)), (0.6, (246, 196, 160)), (1, (255, 232, 170))],
         far=ramp((196, 146, 110), (236, 196, 150), 4),
@@ -211,7 +254,7 @@ STAGES = [
               (200, 230, 255), (160, 200, 240), (255, 180, 210), (150, 100, 60), (90, 60, 34)),
         D=sub(*gradient([(0, (230, 96, 10)), (0.6, (255, 160, 40)), (1, (255, 220, 130))], 15)),
     ),
-    dict(  # 8. The Lemonade Stream and Bonbonstown, besieged by the Fly-Sultan
+    dict(  # 11. The Lemonade Stream and Bonbonstown, besieged by the Fly-Sultan
         name="BONBONSTOWN",
         sky=[(0, (70, 170, 255)), (0.6, (170, 230, 255)), (1, (255, 250, 210))],
         far=ramp((150, 210, 230), (200, 240, 250), 4), mid=ramp((230, 170, 200), (255, 220, 235), 4),
@@ -225,7 +268,21 @@ STAGES = [
               (130, 200, 255), (255, 240, 150), (120, 220, 140), (240, 60, 80)),
         D=sub(*gradient([(0, (200, 200, 60)), (0.6, (250, 250, 150)), (1, (255, 255, 240))], 15)),
     ),
-    dict(  # 9. The Rose Lake and Confectionerbury: the Mouse King's last stand
+    dict(  # 12. Chocolate-town at night, under siege by the Mouse King's whole army
+        name="CHOCOLATE-TOWN",
+        sky=[(0, (24, 8, 22)), (0.5, (96, 24, 30)), (1, (240, 110, 40))],
+        far=ramp((60, 22, 32), (110, 46, 44), 4), mid=ramp((34, 14, 18), (80, 38, 30), 4),
+        lights=[(255, 200, 80), (255, 120, 40), (255, 240, 180), (255, 160, 60),
+                (255, 90, 50), (255, 220, 120), (255, 255, 220), (60, 20, 16)],
+        A=sub((26, 12, 8), (74, 38, 22), (112, 62, 36), (156, 94, 56), (214, 160, 104), (250, 226, 180),
+              (48, 24, 14), (255, 244, 224)),
+        B=sub((22, 8, 10), (180, 30, 40), (232, 80, 70), (255, 190, 150), (255, 246, 230),
+              (48, 24, 14), (90, 50, 28), (140, 88, 52), (210, 140, 40), (255, 210, 100), (255, 212, 62)),
+        C=sub((24, 12, 12), (112, 58, 40), (160, 92, 60), (206, 140, 96), (255, 240, 214),
+              (255, 170, 60), (255, 220, 120), (230, 90, 50), (200, 30, 40)),
+        D=sub(*gradient([(0, (60, 26, 12)), (0.6, (130, 70, 34)), (1, (220, 150, 90))], 15)),
+    ),
+    dict(  # 13. The Rose Lake and Confectionerbury: the Mouse King's last stand
         name="CONFECTIONERBURY",
         sky=[(0, (60, 30, 90)), (0.45, (200, 80, 140)), (1, (255, 190, 150))],
         far=ramp((150, 70, 130), (200, 110, 160), 4), mid=ramp((90, 40, 90), (140, 70, 120), 4),
@@ -240,7 +297,7 @@ STAGES = [
         D=sub(*gradient([(0, (200, 40, 110)), (0.6, (255, 140, 180)), (1, (255, 230, 240))], 15)),
     ),
 ]
-THEME_OF_STAGE = [0, 0, 4, 2, 1, 1, 5, 3, 3]
+THEME_OF_STAGE = [0, 0, 4, 4, 0, 2, 1, 1, 1, 5, 3, 3, 3]
 for _st, (_pal, _props) in zip(STAGES, BD.STAGE_PROPS):
     _st["props"] = list(_pal)
     assert len(_st["props"]) == 15
@@ -1124,16 +1181,16 @@ TILE_FLAGS = {  # cartridge flags per slot: 1 solid, 2 one-way, 4 hazard, 8 wate
 NUT_LEG = {"k": 1, "V": 2, "v": 3, "l": 4, "W": 5, "w": 6, "S": 7, "s": 8, "R": 9, "B": 10,
            "b": 11, "O": 12, "o": 13, "G": 14, "X": 15}
 
-# Hoffmann: "a lilac hussar's jacket with white cords and buttons, trousers of
-# the same, the finest little boots; on his back a narrow, clumsy cloak that
-# looked as if it were made of wood, and on his head a miner's cap". The big
-# jaw and the white beard are the nutcracker's own.
+# Hoffmann's hussar's jacket with white cords and buttons, trousers of the
+# same, the little boots, the narrow wooden cloak and the miner's cap; since 1.2
+# in the bright red of the toy-shop nutcrackers. The big jaw and the white
+# beard are the nutcracker's own.
 NUT_TOP = [
     "..........kkkk..........",
-    ".........kBBBBk.........",
-    "........kBBBBBbk........",
-    "........kBBGBBbk........",
-    ".......kbbbbbbbbk.......",
+    ".........kvvvvk.........",
+    "........klvvvvVk........",
+    "........kvvGvvVk........",
+    ".......kBBBBBBBBk.......",
     ".......kSSSSSSSsk.......",
     ".......kSWkSSWksk.......",
     ".......kSSSRRSSsk.......",
@@ -1293,53 +1350,105 @@ def mouse_frames():
             mouse_frame("w2", hat=True, throw=True), mouse_frame("w1", squash=True)]
 
 
+# centres of the Mouse King's seven heads in his 64x52 picture; the cartridge
+# puts the crowns on them (king_head_x, king_head_y)
+KING_HEADS = [(6, 23), (14, 15), (23, 11), (32, 9), (41, 11), (50, 15), (58, 23)]
+
+
 def king_frames():
-    """The Mouse King: a royal robe, a sword, and seven heads on seven necks.
-    The crowns are separate sprites, so they can be knocked off one by one."""
+    """The Mouse King: a royal robe with ermine, a sabre, and seven heads on
+    seven necks. The crowns are separate sprites, knocked off one by one.
+    Frames: two steps, struck, and the roar with the sabre raised."""
     frames = []
-    for f in range(3):
-        c = Canvas(48, 40)
-        # robe
-        for y in range(16, 38):
-            w = 7 + (y - 16) // 2
-            for x in range(24 - w, 24 + w):
-                c.set(x, y, 7 if (x + y) % 9 else 8)
-            c.set(24 - w, y, 8)
-        c.rect(14, 16, 20, 3, 11)       # ermine collar
-        for x in range(15, 33, 3):
-            c.set(x, 17, 12)
-        c.vline(24, 19, 37, 9)          # gold trim
+    for f in range(4):
+        c = BD.Pic(64, 52)
+        # the tail and the cloak behind
+        for k in range(14):
+            c.set(6 - k // 3, 48 - k, 5)
+        c.poly([(20, 26), (44, 26), (56, 49), (8, 49)], 2)
+        c.poly([(20, 26), (26, 26), (18, 49), (8, 49)], 15)     # its red lining
+        c.poly([(38, 26), (44, 26), (56, 49), (46, 49)], 15)
+        # the robe
+        c.poly([(22, 25), (42, 25), (48, 48), (16, 48)], 7)
+        c.poly([(27, 27), (33, 27), (30, 48), (21, 48)], 8)
+        c.rect(30, 27, 4, 21, 9)
+        c.vline(33, 27, 47, 10)
+        for y in (31, 36, 41, 46):
+            c.hline(26, 37, y, 9)
+            c.set(31, y, 15)
+        for x in range(15, 50, 2):                              # ermine hem
+            c.rect(x, 47, 2, 3, 11)
+            if x % 6 == 3:
+                c.set(x, 48, 12)
+        c.ellipse(32, 26, 13, 3.5, 11)                          # ermine collar
+        for x in range(22, 44, 4):
+            c.set(x, 26 + (x // 4) % 2, 12)
         # feet
-        dx = (0, 2, 0)[f]
-        c.rect(14 - dx, 37, 7, 3, 3)
-        c.rect(27 + dx, 37, 7, 3, 3)
-        # sword arm
-        c.rect(34, 22, 4, 4, 3)
-        if f == 1:
-            c.vline(38, 8, 26, 11)
-            c.hline(36, 40, 24, 9)
+        dx = (0, 3, 0, 1)[f]
+        c.rect(18 - dx, 49, 9, 3, 3), c.rect(37 + dx, 49, 9, 3, 3)
+        for x in (18 - dx, 21 - dx, 40 + dx, 43 + dx):
+            c.set(x, 51, 5)
+        # necks, then heads from the outside in
+        for i in (0, 6, 1, 5, 2, 4, 3):
+            hx, hy = KING_HEADS[i]
+            if f == 2:
+                hy += 2 + (i % 2) * 2
+            elif (i + f) % 2:
+                hy += 1
+            rx = 32 + (i - 3) * 3
+            for o in range(-1, 2):
+                c.line(rx + o, 25, hx + o, hy + 3, (2, 3, 4)[o + 1])
+            big = 5 if i == 3 else 4
+            side = -1 if i < 3 else 1
+            c.ellipse(hx - big + 1, hy - 3, 1.6, 1.8, 3), c.set(hx - big + 1, hy - 3, 5)
+            c.ellipse(hx + big - 1, hy - 3, 1.6, 1.8, 3), c.set(hx + big - 1, hy - 3, 5)
+            c.ellipse(hx, hy, big, 3.6, 3)
+            c.ellipse(hx + side, hy + 2, 2.4, 1.8, 4)
+            eye = 6 if f != 2 else 11
+            c.set(hx - 2, hy - 1, eye), c.set(hx + 2, hy - 1, eye)
+            c.set(hx - 2, hy - 2, 1), c.set(hx + 2, hy - 2, 1)
+            c.set(hx + side, hy + 1, 5)
+            if f == 3:                                          # the roar
+                c.rect(hx - 1 + side, hy + 2, 3, 3, 15)
+                c.set(hx - 1 + side, hy + 2, 11), c.set(hx + 1 + side, hy + 2, 11)
+            else:
+                c.hline(hx - 1 + side, hx + 1 + side, hy + 3, 1)
+        # arms, and the sabre
+        c.line(20, 28, 13, 36, 7), c.line(20, 29, 13, 37, 8), c.rect(11, 36, 4, 4, 3)
+        c.set(11, 40, 11), c.set(13, 40, 11)
+        if f == 3:
+            c.line(43, 28, 50, 27, 7), c.line(43, 29, 50, 28, 8), c.rect(50, 25, 4, 4, 3)
+            c.line(52, 25, 56, 3, 11), c.line(53, 25, 57, 4, 4)
+            c.hline(49, 56, 24, 9)
         else:
-            c.hline(38, 47, 24, 11)
-            c.vline(38, 22, 26, 9)
-        # necks and heads in an arc
-        for i in range(7):
-            hx = 6 + i * 6
-            hy = 4 + abs(i - 3) * 2 + (1 if (i + f) % 2 else 0)
-            c.vline(hx + 3, hy + 6, 16, 3)
-            c.vline(hx + 2, hy + 6, 16, 2)
-            for yy in range(6):
-                for xx in range(7):
-                    dx2, dy2 = xx - 3, yy - 3
-                    if dx2 * dx2 + dy2 * dy2 <= 10:
-                        c.set(hx + xx, hy + yy, 3 if yy < 4 else 4)
-            c.set(hx + 1, hy - 1, 5)
-            c.set(hx + 5, hy - 1, 5)
-            c.set(hx + 2, hy + 2, 6 if f != 2 else 11)
-            c.set(hx + 4, hy + 2, 6 if f != 2 else 11)
-            c.set(hx + 3, hy + 5, 5)
+            c.line(43, 28, 50, 34, 7), c.line(43, 29, 50, 35, 8), c.rect(50, 33, 4, 4, 3)
+            c.line(53, 35, 63, 30 - f % 2 * 2, 11), c.line(53, 36, 63, 31 - f % 2 * 2, 4)
+            c.vline(54, 32, 38, 9)
         c.outline(1)
         frames.append(c)
     return frames
+
+
+def boss_frames():
+    """The last battle: two frames of the shock wave a royal leap sends along
+    the floor, a lump of marzipan shaken from the castle, and Mary's slipper."""
+    out = []
+    for f in range(2):
+        c = Canvas(14, 12)
+        for x in range(14):
+            h = (3, 5, 8, 10, 11, 9, 7, 8, 6, 4, 5, 3, 2, 1)[x if f == 0 else 13 - x]
+            for y in range(h):
+                c.set(x, 11 - y, 11 if y >= h - 2 else (13 if y >= h - 5 else 9))
+        out.append(c)
+    c = BD.Pic(14, 14)
+    c.poly([(2, 4), (8, 1), (12, 5), (11, 11), (5, 12), (1, 9)], 5)
+    c.poly([(3, 4), (8, 2), (9, 6), (4, 7)], 11)
+    c.line(6, 7, 10, 10, 15), c.set(4, 9, 4), c.set(9, 4, 4)
+    c.outline(1)
+    out.append(c)
+    out.append(from_art(["..kkk.......", ".kRRRk...kk.", "kRWRRRkkkRRk", "kRRRRRRRRRRk", ".kkkkkkkkRRk", "........kkk."],
+                        {"k": 1, "R": 15, "W": 11}))
+    return out
 
 
 def crown_frame():
@@ -1472,7 +1581,7 @@ def pirlipat_frame():
 
 def young_frame():
     """Young Mr Drosselmeier, the Nutcracker freed from the spell, in his
-    lilac coat with white cords."""
+    red coat with white cords."""
     c = BD.Pic(18, 32)
     c.ellipse(9, 5, 5, 5, 10)
     c.rect(5, 4, 8, 8, 7)
@@ -1664,7 +1773,7 @@ def fx_frames():
 
 def icon_frames():
     """8x8 lives icons for the HUD: the Nutcracker's head and Murr's head."""
-    nut = from_art(["..kkk...", ".kBBGk..", "kbbbbbk.", "kSkSkSk.", "kSSRSSk.", "kWkkkWk.", ".kWWWk..",
+    nut = from_art(["..kkk...", ".kvvGk..", "kBBBBBk.", "kSkSkSk.", "kSSRSSk.", "kWkkkWk.", ".kWWWk..",
                     "..kkk..."], NUT_LEG)
     murr = from_art(["k.....k.", "kFk.kFk.", "kFFFFFk.", "kFeFeFk.", "kFFnFFk.", ".kWWWk..", "..kkk...",
                      "........"], MURR_LEG)
@@ -1755,6 +1864,7 @@ def main():
         ("CAVALRY", cavalry_frames(), 160), ("QUEEN", queen_frames(), 160),
         ("DROSS", [drosselmeier_frame()], 192), ("PIRLIPAT", [pirlipat_frame()], 192),
         ("YOUNG", [young_frame()], 128), ("MIES", [miesmies_frame()], 144),
+        ("BOSS", boss_frames(), 160),
     ]
     px = bytearray()
     off, ws, hs, pals = [], [], [], []
@@ -1780,6 +1890,8 @@ def main():
     out.append(c_array("spr_w", ws))
     out.append(c_array("spr_h", hs))
     out.append(c_array("spr_pal", pals))
+    out.append(c_array("king_head_x", [x for x, _ in KING_HEADS]))
+    out.append(c_array("king_head_y", [y for _, y in KING_HEADS]))
     assert len(px) < 65536
 
     # backdrop props: 4 bpp pictures on the prop palette (32..47) and where each
@@ -1830,7 +1942,7 @@ def main():
         full = FIXED + stage_palette(st) + P_NUT + P_MURR + P_MICE + P_ITEM + P_MISC + P_FX + P_TITLE
     scale = 3
     W = 640
-    img = Image.new("RGB", (W, 1900), (40, 40, 60))
+    img = Image.new("RGB", (W, 3200), (40, 40, 60))
     x = y = 4
     rowh = 0
     for f, base in sheet_frames:
@@ -1885,7 +1997,7 @@ def main():
                                 img.putpixel((x + xx * 2 + sx, y + yy * 2 + sy), pal[v])
             x += pic.w * 2 + 4
             rowh = max(rowh, pic.h * 2)
-    img = img.crop((0, 0, W, min(1900, y + rowh + 4)))
+    img = img.crop((0, 0, W, min(3200, y + rowh + 4)))
     (ROOT / "assets/png").mkdir(parents=True, exist_ok=True)
     img.save(ROOT / "assets/png/sheet.png")
 

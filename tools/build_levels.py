@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lay out the nine stages of The Nuthacker.
+"""Lay out the thirteen stages of The Nuthacker.
 
   python3 tools/build_levels.py          writes src/gen/levels.inc
   python3 tools/build_levels.py --check  also proves every stage can be crossed
@@ -262,14 +262,44 @@ def build(width, seed, style):
             s.put(width - 1, y, BRICK)
         s.ent(style["arena"], width - 8, H - 4 - h)
         s.ent("PLUM", start + 3, H - 3 - h)
+        if style["arena"] == "KING":
+            # a candle before the last battle, and two ledges above its shock waves
+            s.ent("CANDLE", start + 1, H - 1 - h)
+            for x0 in (width - 17, width - 7):
+                for k in range(3):
+                    s.put(x0 + k, H - 1 - h - 2, PLAT if k % 2 == 0 else PLAT2)
     else:
         while x < width:
             s.column_ground(x, h)
             x += 1
         s.ent("EXIT", width - 6, H - 2 - h)
+    if style.get("patrols"):
+        populate(s, style, end)
     # the first screen is friendly
-    s.ents = [e for e in s.ents if e[1] > 14 or e[0] in (ENT["WALNUT"], ENT["CANDLE"])]
+    s.ents = [e for e in s.ents if e[1] > 14 or e[0] in
+              (ENT["WALNUT"], ENT["CANDLE"], ENT["RAFT"], ENT["SWAN"], ENT["LIFT"])]
     return s
+
+
+def populate(s, style, end):
+    """Patrols and walnuts on the level ground the sections left empty."""
+    r = random.Random(style["seed"] + 1)
+    foe = True
+    x = 18
+    while x < end - 4:
+        h = s.ground[x]
+        clear = h and all(s.ground[x + k] == h and s.get(x + k, H - 1 - h) == E_ for k in range(-2, 4))
+        near = any(abs(e[1] - x) < 6 for e in s.ents)
+        if clear and not near:
+            if foe:
+                s.ent(r.choice(style["enemies"]), x, H - 2 - h)
+            else:
+                for k in range(4):
+                    s.ent("WALNUT", x - 1 + k, H - 2 - h - (1 if k in (1, 2) else 0))
+            foe = not foe or r.random() < 0.35
+            x += r.randint(5, 8)
+        else:
+            x += 1
 
 
 STYLES = [
@@ -281,10 +311,18 @@ STYLES = [
          sections={"flat": 3, "step": 3, "pit": 2, "shelves": 3, "blocks": 3, "stairs": 2, "hazard": 2},
          enemies=["MOUSE", "GRENADIER", "MOUSE", "CAVALRY"], decor=[DEC1, DEC2, DEC3], plat=[PLAT2, PLAT],
          block=BLOCK2, blocktop=BLOCK),
+    dict(name="mouseolia", seed=1297, patrols=True, width=176,
+         sections={"flat": 4, "step": 4, "pit": 2, "shelves": 3, "blocks": 3, "stairs": 1, "hazard": 3},
+         enemies=["MOUSE", "MOUSE", "CAVALRY", "HOPPER"], decor=[DEC1, DEC2, DEC3], plat=[PLAT, PLAT2],
+         block=BLOCK, blocktop=BLOCK2, water=True),
     dict(name="the hard nut", seed=1776, width=170, end=26,
          sections={"flat": 4, "step": 3, "pit": 2, "shelves": 3, "blocks": 3, "stairs": 2, "hazard": 3},
          enemies=["MOUSE", "HOPPER", "MOUSE", "GRENADIER"], decor=[DEC1, DEC2, DEC3], plat=[PLAT, PLAT2],
          block=BLOCK, blocktop=BLOCK2, water=True, arena="QUEEN"),
+    dict(name="nuremberg market", seed=1255, patrols=True, width=180,
+         sections={"flat": 4, "step": 3, "pit": 3, "shelves": 3, "blocks": 4, "stairs": 3, "hazard": 1},
+         enemies=["MOUSE", "GRENADIER", "HOPPER", "MOUSE"], decor=[DEC1, DEC2, DEC3], plat=[PLAT, PLAT2],
+         block=BLOCK, blocktop=BLOCK2),
     dict(name="murr's rooftops", seed=79, width=170,
          sections={"flat": 3, "step": 4, "pit": 3, "shelves": 2, "blocks": 2, "chimney": 3, "hazard": 1},
          enemies=["MOUSE", "HOPPER", "MOUSE"], decor=[DEC1, DEC2, DEC3], plat=[PLAT, PLAT2],
@@ -297,6 +335,10 @@ STYLES = [
          sections={"flat": 4, "step": 3, "pit": 3, "shelves": 2, "blocks": 2, "stairs": 2, "hazard": 2, "fly": 1},
          enemies=["MOUSE", "HOPPER", "GRENADIER"], decor=[DEC1, DEC2, DEC3], plat=[PLAT2, PLAT],
          block=BLOCK, blocktop=BRICKTOP, water=True),
+    dict(name="lake of almond milk", seed=2340, patrols=True, width=190,
+         sections={"flat": 3, "step": 2, "pit": 2, "shelves": 3, "blocks": 2, "stairs": 1, "fly": 2, "raft": 5},
+         enemies=["MOUSE", "HOPPER"], decor=[DEC1, DEC2, DEC3], plat=[PLAT2, PLAT],
+         block=BLOCK, blocktop=BRICKTOP, water=True, raft="SWAN"),
     dict(name="gingerbread town", seed=1817, width=184,
          sections={"flat": 4, "step": 3, "pit": 3, "shelves": 2, "blocks": 3, "stairs": 2, "hazard": 2,
                    "raft": 2},
@@ -307,7 +349,12 @@ STYLES = [
                    "fly": 3, "raft": 3, "lift": 1},
          enemies=["MOUSE", "GRENADIER"], decor=[DEC1, DEC2, DEC3], plat=[PLAT, PLAT2],
          block=BLOCK, blocktop=BLOCK2, water=True, raft="RAFT", lift=True),
-    dict(name="confectionerbury", seed=65, width=176, end=26,
+    dict(name="chocolate-town", seed=1949, patrols=True, width=200,
+         sections={"flat": 5, "step": 3, "pit": 2, "shelves": 2, "blocks": 3, "stairs": 2, "hazard": 3,
+                   "fly": 1, "raft": 1, "lift": 1},
+         enemies=["CAVALRY", "GRENADIER", "MOUSE", "CAVALRY", "HOPPER"], decor=[DEC1, DEC2, DEC3],
+         plat=[PLAT, PLAT2], block=BLOCK, blocktop=BLOCK2, water=True, raft="RAFT", lift=True),
+    dict(name="confectionerbury", seed=65, width=180, end=30,
          sections={"flat": 3, "step": 2, "pit": 2, "shelves": 2, "blocks": 2, "stairs": 2, "hazard": 2,
                    "fly": 2, "raft": 3, "lift": 1},
          enemies=["MOUSE", "GRENADIER", "HOPPER", "CAVALRY"], decor=[DEC1, DEC2, DEC3], plat=[PLAT, PLAT2],

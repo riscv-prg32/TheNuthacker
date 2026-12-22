@@ -772,16 +772,34 @@ PROPS = {
     "castle": castle_half, "rosebush": rose_bush,
 }
 
+
+
+def tint(pal, k, by):
+    """A prop palette moved a fraction k towards a colour: the same pictures by another light."""
+    return [tuple(int(round(c[i] + (by[i] - c[i]) * k)) for i in range(3)) for c in pal]
+
+
 STAGE_PROPS = [
     (PAL_PARLOUR, [("clock", 1, 512, 88, 168, 0), ("fireplace", 1, 512, 380, 168, 0)]),
     (PAL_CUPBOARD, [("doll", 0, 384, 40, 128, 0), ("drum", 0, 384, 120, 128, 0), ("hussar", 0, 192, 170, 128, 0),
                     ("hussar", 0, 384, 300, 128, 0)]),
+    # Mouseolia: the mice's stolen larder
+    (tint(PAL_KITCHEN, 0.28, (40, 90, 50)), [("sausages", 0, 224, 30, 60, 0), ("sausages", 1, 300, 190, 44, 0),
+                                             ("hearth", 1, 900, 420, 168, 0)]),
     (PAL_KITCHEN, [("hearth", 1, 448, 120, 168, 0), ("sausages", 0, 320, 40, 52, 0), ("sausages", 1, 448, 300, 46, 0)]),
+    # Nuremberg: spires and lamps at dusk
+    (tint(PAL_ROOFS, 0.22, (200, 110, 90)), [("spire", 0, 420, 90, 150, 0), ("spire", 0, 420, 250, 164, 0),
+                                             ("lamp", 1, 180, 60, 170, 0)]),
     (PAL_ROOFS, [("spire", 0, 640, 200, 150, 0), ("lamp", 1, 300, 80, 170, 0)]),
     (PAL_MEADOW, [("gate", 0, 768, 180, 150, 1), ("candytree", 1, 352, 60, 168, 0), ("candytree", 1, 352, 230, 172, 0)]),
     (PAL_WOOD, [("fruittree", 1, 420, 130, 178, 0)]),
+    # the Lake of Almond Milk: a moonlit fountain and rose bushes
+    (tint(PAL_BONBON, 0.3, (60, 130, 180)), [("fountain", 1, 420, 70, 172, 0), ("fountain", 0, 360, 220, 150, 0)]),
     (PAL_GINGER, [("gingerhouse", 1, 360, 70, 170, 0), ("gingerman", 1, 360, 200, 170, 0),
                   ("gingerman", 1, 360, 222, 170, 0)]),
     (PAL_BONBON, [("tower", 0, 300, 40, 150, 0), ("fountain", 1, 480, 260, 172, 0)]),
+    # Chocolate-town: the houses and towers against the fires
+    (tint(PAL_GINGER, 0.42, (50, 14, 14)), [("gingerhouse", 1, 300, 40, 172, 0), ("gingerhouse", 0, 260, 150, 150, 0),
+                                            ("hussar", 1, 300, 220, 170, 0)]),
     (PAL_MARZIPAN, [("castle", 0, 640, 140, 150, 1), ("rosebush", 1, 300, 40, 176, 0)]),
 ]

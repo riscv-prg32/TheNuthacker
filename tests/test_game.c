@@ -53,6 +53,8 @@ static void autopilot_stage(int stage, int hero) {
     char name[32];
     v.prefs.hero = (uint8_t)hero;
     new_game(1, stage);
+    game.hero.hero = (uint8_t)hero;
+    nh_start_stage(&game, stage);   /* the demo of the last chapter would start at the arena */
     v.app = APP_PLAY;
     uint32_t prev = 0;
     int32_t maxx = 0;
@@ -80,6 +82,63 @@ static void autopilot_stage(int stage, int hero) {
     CHECK(game.cleared);
     printf("stage %d %-4s: %s after %3d s, reached x=%4d of %4d, score %u, lives %d\n", stage + 1, hero ? "murr" : "nut",
            game.cleared ? "CLEARED" : "not cleared", t / 30, (int)maxx, game.width * 16, game.score, game.lives);
+}
+
+static ent_t *the_king(void) {
+    for (int i = 0; i < MAX_ENT; ++i) if (game.e[i].type == ET_KING) return &game.e[i];
+    return NULL;
+}
+
+/* The last battle blow by blow: seven crowns, three phases, Mary's slipper, a
+ * defeat that keeps the phase, and a King who stays inside his arena. */
+static void king_battle(void) {
+    new_game(1, NUM_STAGES - 1);
+    game.demo = 0;                  /* the hero can be hurt here */
+    v.demo = 0;
+    int crowns = 0, quakes = 0, slippers = 0, waves = 0, debris = 0, dazed = 0, died = 0;
+    uint32_t prev = 0;
+    for (int t = 0; t < 30 * 240 && !game.cleared; ++t) {
+        uint32_t in = nh_autopilot(&game, prev);
+        if (game.phase != 1 || died) game.hero.hearts = 3;
+        else if (game.phase_t > 200 && !game.hero.dead) {       /* fall once, in the second phase */
+            game.hero.hearts = 1;
+            game.hero.hurt = 0;
+            nh_hurt(&game);
+            CHECK(game.hero.dead);
+            died = 1;
+        }
+        int lives = game.lives;
+        nh_tick(&game, in, in & ~prev);
+        prev = in;
+        if (game.lives < lives) {
+            CHECK(game.boss_keep == KING_HP2 && !game.boss_lock);
+        }
+        if (game.events & EV_CROWN) ++crowns;
+        if (game.events & EV_QUAKE) ++quakes;
+        for (int i = 0; i < MAX_ENT; ++i) {
+            waves += game.e[i].type == ET_WAVE;
+            debris += game.e[i].type == ET_DEBRIS;
+            slippers += game.e[i].type == ET_SLIPPER;
+        }
+        const ent_t *k = the_king();
+        if (k && game.boss_lock) {
+            int kx = (int)(k->x >> FP);
+            dazed += k->state == KS_DAZED;
+            if (kx < game.arena_x || kx + k->w > game.arena_x + VIEW_W) { CHECK(!"the King left his arena"); break; }
+        }
+        if (game.boss_lock && (game.phase_t == 30 || game.phase_t == 160 || game.boss_t == 30)) {
+            char name[32];
+            nuthacker_draw();
+            snprintf(name, sizeof name, "king_p%d_%d", game.phase, game.boss_t == 30 ? 0 : game.phase_t);
+            shot(name);
+        }
+        battle_light();
+    }
+    printf("king battle: %s, %d crowns, %d quakes, waves %d debris %d slipper %d dazed %d ticks, %d s\n",
+           game.cleared ? "won" : "NOT won", crowns, quakes, waves, debris, slippers, dazed, game.boss_t / 30);
+    CHECK(game.cleared && game.phase == 3);
+    CHECK(crowns >= 7 && died && game.lives == 2);
+    CHECK(quakes && slippers && waves && debris && dazed);
 }
 
 int main(int argc, char **argv) {
@@ -177,12 +236,13 @@ int main(int argc, char **argv) {
     for (int s = 0; s < NUM_STAGES; ++s) autopilot_stage(s, s & 1);
     autopilot_stage(0, 1);
     autopilot_stage(NUM_STAGES - 1, 0);
+    king_battle();
     /* the attract demo of the last chapter starts at the Mouse King and beats him */
     to_title();
     v.demo_stage = 2;
     new_game(1, NUM_STAGES - 1);
     int ticks = 0, beaten = 0;
-    while (v.app == APP_PLAY && v.demo_stage == 2 && ticks < 30 * 60) {
+    while (v.app == APP_PLAY && v.demo_stage == 2 && ticks < 30 * 80) {
         frame(0);
         ++ticks;
         if (game.cleared) beaten = 1;
@@ -193,8 +253,8 @@ int main(int argc, char **argv) {
     CHECK(beaten);
 
     /* the Store icon: the Nutcracker in the Christmas-tree Wood */
-    palette_stage(5);
-    bg_stage(5);
+    palette_stage(7);
+    bg_stage(7);
     v.spr_count = 0;
     v.text_count = 0;
     panel.y0 = panel.y1 = 0;

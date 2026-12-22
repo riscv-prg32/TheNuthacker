@@ -45,7 +45,7 @@ void *memcpy(void *dst, const void *src, size_t n) {
 #include "nh_music.h"
 
 #define SCORE_GAME "NUTHACKER"
-#define NET_SIGNATURE "the-nuthacker-2"   /* 1.1: nine chapters, four stage bits */
+#define NET_SIGNATURE "the-nuthacker-3"   /* 1.2: thirteen chapters */
 #define TICK_MS 33u
 #define MAX_CATCH_UP 3u
 #define MAX_SPR 64
@@ -140,7 +140,8 @@ static struct {
     uint32_t last_ms, accum, prev_in, pressed_acc;
     int32_t title_scroll;
 
-    uint8_t pal_stage;
+    uint8_t pal_stage, light;       /* light: what battle_light() last set */
+    int8_t shake_x, shake_y;
     uint8_t board_page, board_rank, store_status, name_asked;
     board_t board;
     prefs_t prefs;
@@ -220,14 +221,15 @@ static void palette_fixed(void) {
 
 static void palette_stage(int stage) {
     v.pal_stage = (uint8_t)stage;
+    v.light = 0;
     for (int i = 0; i < 112; ++i) {
         v.palette[i] = pal_stages[stage * 112 + i];
         prg32_palette_set((uint8_t)(16 + i), v.palette[i]);
     }
 }
 
-/* the parlour, the kitchen and the Christmas-tree Wood have flames */
-#define STAGES_WITH_FIRE ((1u << 0) | (1u << 2) | (1u << 5))
+/* the parlour, Mouseolia, the kitchen and the Christmas-tree Wood have flames */
+#define STAGES_WITH_FIRE ((1u << 0) | (1u << 2) | (1u << 3) | (1u << 7))
 
 /* water shimmer (112..127), twinkling lights (56..61), flames (44..46) */
 static void palette_cycle(uint32_t tick) {
@@ -253,6 +255,38 @@ static void palette_cycle(uint32_t tick) {
     }
 }
 
+static uint16_t mix565(uint16_t a, uint16_t b, int t) {     /* t: 0 is a, 16 is b */
+    int r = (a >> 11) + ((b >> 11) - (a >> 11)) * t / 16;
+    int g = ((a >> 5) & 63) + (((b >> 5) & 63) - ((a >> 5) & 63)) * t / 16;
+    int c = (a & 31) + ((b & 31) - (a & 31)) * t / 16;
+    return (uint16_t)((r << 11) | (g << 5) | c);
+}
+
+/* The light of the last battle: the sky, the castle and the trees darken from
+ * phase to phase and glow red at the end; lightning whitens them for a moment.
+ * Palette entries only, and only when the light changes. */
+static void battle_light(void) {
+    static const uint16_t tone[4] = {0x2006, 0x1806, 0x7800, 0xfe8c};
+    static const uint8_t depth[4] = {4, 8, 8, 5};
+    uint8_t key = 0;
+    if (game.stage == NUM_STAGES - 1 && game.boss_lock && (v.app == APP_PLAY || v.app == APP_PAUSE)) {
+        int pulse = game.phase == 2 ? (int)((game.tick >> 4) & 1u) : 0;
+        key = (uint8_t)(1 + game.phase * 4 + pulse * 2 + (game.flash > 4 ? 1 : 0));
+    }
+    if (key == v.light) return;
+    v.light = key;
+    for (int i = 0; i < 40; ++i) {
+        uint16_t c = pal_stages[v.pal_stage * 112 + i];
+        if (key) {
+            int ph = (key - 1) >> 2;
+            c = mix565(c, tone[ph], depth[ph] + (((key - 1) & 2) ? 2 : 0));
+            if ((key - 1) & 1) c = mix565(c, 0xffff, 9);
+        }
+        v.palette[i] = c;
+        prg32_palette_set((uint8_t)(16 + i), c);
+    }
+}
+
 /* ---- backgrounds ------------------------------------------------------------ */
 
 enum { BG_NONE, BG_HILLS, BG_TREES, BG_HOUSES, BG_CASTLE, BG_WALL, BG_XMAS, BG_PANEL, BG_STONE };
@@ -261,14 +295,16 @@ enum { BG_NONE, BG_HILLS, BG_TREES, BG_HOUSES, BG_CASTLE, BG_WALL, BG_XMAS, BG_P
 #define SKY_SNOW 4
 #define SKY_SPARKLE 8
 
-/* parlour, cupboard, kitchen, rooftops, meadow, wood, gingerbread, Bonbonstown, Confectionerbury */
-static const uint8_t stage_far[NUM_STAGES] = {BG_WALL, BG_PANEL, BG_STONE, BG_HOUSES, BG_HILLS,
-                                              BG_TREES, BG_HILLS, BG_HOUSES, BG_CASTLE};
-static const uint8_t stage_mid[NUM_STAGES] = {BG_XMAS, BG_NONE, BG_NONE, BG_HOUSES, BG_HILLS,
-                                              BG_TREES, BG_HOUSES, BG_HILLS, BG_TREES};
-static const uint8_t stage_sky[NUM_STAGES] = {SKY_SNOW | SKY_STARS, SKY_SPARKLE, 0, SKY_STARS | SKY_MOON | SKY_SNOW,
-                                              SKY_SPARKLE, SKY_STARS | SKY_SNOW, SKY_SPARKLE, SKY_SPARKLE,
-                                              SKY_STARS | SKY_SPARKLE};
+/* parlour, cupboard, Mouseolia, kitchen, Nuremberg, rooftops, meadow, wood, the Lake of Almond Milk,
+ * gingerbread, Bonbonstown, Chocolate-town, Confectionerbury */
+static const uint8_t stage_far[NUM_STAGES] = {BG_WALL, BG_PANEL, BG_STONE, BG_STONE, BG_HOUSES, BG_HOUSES, BG_HILLS,
+                                              BG_TREES, BG_HILLS, BG_HILLS, BG_HOUSES, BG_CASTLE, BG_CASTLE};
+static const uint8_t stage_mid[NUM_STAGES] = {BG_XMAS, BG_NONE, BG_HILLS, BG_NONE, BG_HOUSES, BG_HOUSES, BG_HILLS,
+                                              BG_TREES, BG_TREES, BG_HOUSES, BG_HILLS, BG_HOUSES, BG_TREES};
+static const uint8_t stage_sky[NUM_STAGES] = {
+    SKY_SNOW | SKY_STARS, SKY_SPARKLE, 0, 0, SKY_SNOW | SKY_STARS, SKY_STARS | SKY_MOON | SKY_SNOW,
+    SKY_SPARKLE, SKY_STARS | SKY_SNOW, SKY_STARS | SKY_MOON, SKY_SPARKLE, SKY_SPARKLE, SKY_STARS,
+    SKY_STARS | SKY_SPARKLE};
 
 static int noise1(int x, int seed) {     /* smooth 0..255 over 64-px cells */
     int c = x >> 6, f = x & 63;
@@ -508,7 +544,7 @@ static void bg_row(int y, int cam) {
 /* ---- tiles and sprites -------------------------------------------------------- */
 
 static void tiles_row(int y, int cam) {
-    int wy = y + CAM_Y;
+    int wy = y + CAM_Y + v.shake_y;
     int ty = wy >> 4, ry = wy & 15;
     if (ty >= 13) return;
     int theme = stage_theme[game.stage];
@@ -838,6 +874,8 @@ static int pan_of(int32_t x_fp) {
     return (sx - 160) * 48 / 160;
 }
 
+static void music_for(int song);
+
 static void play_events(uint32_t ev) {
     nh_music_t *m = &v.music;
     int pan = pan_of(game.hero.x);
@@ -845,6 +883,9 @@ static void play_events(uint32_t ev) {
     else if (ev & EV_HURT) nh_sfx(m, SFX_HURT, pan);
     if (ev & EV_BOSSDOWN) nh_sfx(m, SFX_BOSSDOWN, 0);
     else if (ev & EV_BOSSHIT) nh_sfx(m, game.stage == NUM_STAGES - 1 ? SFX_BOSSHIT : SFX_SQUEAL, 0);
+    if (ev & EV_ROAR) nh_sfx(m, SFX_ROAR, 0);
+    if (ev & EV_QUAKE) nh_sfx(m, SFX_QUAKE, 0);
+    if (ev & EV_CROWN) nh_sfx(m, SFX_CROWN, 0);
     if (ev & EV_CHARGE) nh_sfx(m, SFX_CHARGE, pan);
     if (ev & EV_1UP) nh_sfx(m, SFX_ONEUP, pan);
     else if (ev & EV_GOLD) nh_sfx(m, SFX_GOLD, pan);
@@ -860,12 +901,13 @@ static void play_events(uint32_t ev) {
     if (ev & EV_THROW) nh_sfx(m, SFX_THROW, pan);
     if (ev & EV_SPLASH) nh_sfx(m, SFX_SPLASH, pan);
     if (ev & EV_LAND) nh_sfx(m, SFX_LAND, pan);
-    if (ev & EV_BOSS) nh_music_play(m, SONG_BOSS);
+    if (ev & EV_BOSS) music_for(game.stage == NUM_STAGES - 1 ? SONG_KING : SONG_BOSS);
 }
 
 static int stage_song(int stage) {
-    static const uint8_t songs[NUM_STAGES] = {SONG_PARLOUR, SONG_PARLOUR, SONG_HARDNUT, SONG_ROOFTOPS,
-                                              SONG_MEADOW, SONG_MEADOW, SONG_TREPAK, SONG_BONBON, SONG_BONBON};
+    static const uint8_t songs[NUM_STAGES] = {SONG_PARLOUR, SONG_PARLOUR, SONG_MOUSEOLIA, SONG_HARDNUT,
+                                              SONG_TANNENBAUM, SONG_ROOFTOPS, SONG_MEADOW, SONG_TANNENBAUM,
+                                              SONG_SWANS, SONG_TREPAK, SONG_BONBON, SONG_SIEGE, SONG_BONBON};
     return songs[stage];
 }
 
@@ -884,28 +926,37 @@ static const char card_text[NUM_STAGES][4][40] = {
      "THE FLOOR. GUARD MARY'S PRESENTS!"},
     {"CHAPTER II: THE GLASS CUPBOARD", "THE SEVEN-HEADED MOUSE KING LEADS", "HIS ARMY UP THE SHELVES OF TOYS.",
      "BEWARE THE MOUSE CAVALRY!"},
-    {"CHAPTER III: THE HARD NUT", "GODFATHER DROSSELMEIER TELLS HOW", "DAME MOUSERINKS ATE THE KING'S BACON.",
+    {"CHAPTER III: MOUSEOLIA", "BEHIND THE SKIRTING BOARD LIES THE", "KINGDOM OF THE MICE, AND THE LARDER",
+     "THEY STOLE. TREAD SOFTLY!"},
+    {"CHAPTER IV: THE HARD NUT", "GODFATHER DROSSELMEIER TELLS HOW", "DAME MOUSERINKS ATE THE KING'S BACON.",
      "BEAT HER IN THE ROYAL KITCHEN!"},
+    {"CHAPTER V: NUREMBERG MARKET", "FIFTEEN YEARS THEY SOUGHT THE NUT", "CRACKATOOK, AND IT WAS AT HOME, IN A",
+     "TOY SHOP OF THE CHRISTMAS MARKET!"},
     {"INTERLUDE: MURR'S ROOFTOPS", "MURR, THE EDUCATED TOM-CAT, AUTHOR OF", "'ON MOUSE-TRAPS', KNOWS EVERY ROOF.",
      "RUN TO MIESMIES BY MOONLIGHT!"},
-    {"CHAPTER IV: SUGAR-CANDY MEADOW", "UP THE SLEEVE OF THE FUR CLOAK LIES", "THE KINGDOM OF THE DOLLS.",
+    {"CHAPTER VI: SUGAR-CANDY MEADOW", "UP THE SLEEVE OF THE FUR CLOAK LIES", "THE KINGDOM OF THE DOLLS.",
      "ON TO THE ALMOND AND RAISIN GATE!"},
-    {"CHAPTER V: CHRISTMAS-TREE WOOD", "GOLD AND SILVER FRUIT HANG HERE, AND", "THE LITTLE LAMPS HOP AND DANCE.",
+    {"CHAPTER VII: CHRISTMAS-TREE WOOD", "GOLD AND SILVER FRUIT HANG HERE, AND", "THE LITTLE LAMPS HOP AND DANCE.",
      "FOLLOW THE ORANGE BROOK!"},
-    {"CHAPTER VI: GINGERBREAD TOWN", "ON THE ORANGE BROOK THE HONEST", "GINGERBREAD FOLK ARE UNDER SIEGE.",
+    {"CHAPTER VIII: LAKE OF ALMOND MILK", "THE MOON SHINES ON THE WHITE LAKE", "AND THE SWANS SING AS THEY GLIDE.",
+     "STEP ABOARD, AND MIND THE MILK!"},
+    {"CHAPTER IX: GINGERBREAD TOWN", "ON THE ORANGE BROOK THE HONEST", "GINGERBREAD FOLK ARE UNDER SIEGE.",
      "DRIVE OUT THE MICE!"},
-    {"CHAPTER VII: BONBONSTOWN", "THE FLY-SULTAN'S ARMY BESIEGES THE", "TOWN ON THE LEMONADE STREAM.",
+    {"CHAPTER X: BONBONSTOWN", "THE FLY-SULTAN'S ARMY BESIEGES THE", "TOWN ON THE LEMONADE STREAM.",
      "RIDE THE BONBONS ACROSS!"},
-    {"CHAPTER VIII: CONFECTIONERBURY", "SAIL THE ROSE LAKE ON THE SWANS. AT", "THE MARZIPAN CASTLE THE MOUSE KING",
+    {"CHAPTER XI: CHOCOLATE-TOWN", "THE MOUSE KING'S WHOLE ARMY IS AT THE", "GATES, AND THE SKY IS RED WITH FIRES.",
+     "BREAK THE SIEGE!"},
+    {"CHAPTER XII: CONFECTIONERBURY", "SAIL THE ROSE LAKE ON THE SWANS. AT", "THE MARZIPAN CASTLE THE MOUSE KING",
      "WAITS WITH SEVEN CROWNS. ON GUARD!"},
 };
 
 /* who waits at the end of each chapter, and who joins the hero on its card */
 static int exit_frame(int stage) {
-    return stage == 2 ? SPR_PIRLIPAT : (stage == 3 ? SPR_MIES : SPR_MARY);
+    return stage == 3 ? SPR_PIRLIPAT : (stage == 4 ? SPR_DROSS : (stage == 5 ? SPR_MIES : SPR_MARY));
 }
-static const uint8_t card_guest[NUM_STAGES] = {SPR_DROSS, SPR_KING, SPR_QUEEN, SPR_MIES, SPR_MARY,
-                                               SPR_MARY, SPR_CAVALRY, SPR_FLY, SPR_KING};
+static const uint8_t card_guest[NUM_STAGES] = {SPR_DROSS, SPR_KING, SPR_MOUSE, SPR_QUEEN, SPR_DROSS, SPR_MIES,
+                                               SPR_MARY, SPR_MARY, SPR_SWAN, SPR_CAVALRY, SPR_FLY, SPR_CAVALRY,
+                                               SPR_KING};
 
 static void go(int app) {
     v.app = (uint8_t)app;
@@ -939,6 +990,7 @@ static void new_game(int demo, int stage) {
     if (demo && stage == NUM_STAGES - 1) {
         /* the attract demo of the last chapter goes straight to the Mouse King */
         int placed = 0;
+        game.tick = 100;    /* the battle's dice: the same half minute every time */
         for (int tx = ((int)game.width * TILE - VIEW_W - 110) / TILE; tx < game.width && !placed; ++tx) {
             int px = tx * TILE;      /* the first firm ground before the arena */
             for (int ty = 1; ty < LEVEL_H; ++ty) {
@@ -1001,8 +1053,8 @@ static void hero_sprite_xy(int hero, int hx, int hy, int w, int h, int *sx, int 
 }
 
 static void add_play_sprites(void) {
-    int cam = (int)game.cam_x;
-    int oy = -CAM_Y;
+    int cam = (int)game.cam_x + v.shake_x;
+    int oy = -CAM_Y - v.shake_y;
     /* movers and items first, then the mice, then the hero */
     for (int pass = 0; pass < 2; ++pass) {
         for (int i = 0; i < MAX_ENT; ++i) {
@@ -1033,18 +1085,36 @@ static void add_play_sprites(void) {
                 spr_add(SPR_FLY + ((e->anim / 2) & 1), ex - 2, ey - 2, !e->dir, 0, 1);
                 break;
             case ET_KING: {
-                int flash = e->state == 2 && (e->timer & 2);
-                int fr = e->state == 2 ? 2 : ((e->anim / 8) & 1);
-                int kx = ex - 9, ky = ey - 6;
+                int flash = (e->state == KS_STRUCK || e->state == KS_DYING) && (e->timer & 2);
+                int fr = (e->anim / (e->state == KS_CHARGE ? 3 : 8)) & 1;
+                if (e->state == KS_STRUCK || e->state == KS_DAZED || e->state == KS_DYING) fr = 2;
+                if (e->state == KS_ROAR || e->state == KS_AIM || e->state == KS_LEAP) fr = 3;
+                int kx = ex - 12, ky = ey - 8;
+                if (e->state == KS_AIM) kx += (e->timer & 2) ? 1 : -1;      /* he trembles before a charge */
                 spr_add(SPR_KING + fr, kx, ky, e->dir, flash, 1);
-                /* the crowns still on: one per remaining hit */
-                for (int k = 0; k < game.boss_hp && k < 7; ++k) {
-                    int hx = 6 + k * 6, hy = 4 + (k > 3 ? k - 3 : 3 - k) * 2;
-                    int cx = e->dir ? kx + 48 - hx - 7 : kx + hx;
-                    spr_add(SPR_CROWN, cx, ky + hy - 5, 0, 0, 1);
+                /* the crowns still on: one for every two blows he can take */
+                for (int k = 0; k < (game.boss_hp + 1) / 2 && k < 7; ++k) {
+                    int cx = e->dir ? kx + 63 - king_head_x[k] - 3 : kx + king_head_x[k] - 3;
+                    spr_add(SPR_CROWN, cx, ky + king_head_y[k] - 8 + (fr == 2 ? 2 + (k & 1) * 2 : 0), 0, 0, 1);
                 }
+                if (e->state == KS_DAZED)       /* stars around the heads */
+                    for (int k = 0; k < 3; ++k)
+                        spr_add(SPR_FX + (e->anim / 3 + k) % 3, kx + 8 + (e->anim * 2 + k * 18) % 48, ky - 6 + k * 2, 0, 0, 1);
                 break;
             }
+            case ET_WAVE:
+                spr_add(SPR_BOSS + ((e->anim >> 1) & 1), ex - 1, ey - 3, e->dir, 0, 1);
+                break;
+            case ET_DEBRIS:
+                if (e->timer > 0) {
+                    if (e->timer & 4) spr_add(SPR_FX + 2, ex + 2, 10, 0, 0, 1);
+                } else {
+                    spr_add(SPR_BOSS + 2, ex - 1, ey - 1, (e->anim >> 2) & 1, 0, 1);
+                }
+                break;
+            case ET_SLIPPER:
+                spr_add(SPR_BOSS + 3, ex, ey, (e->anim >> 1) & 1, 0, 1);
+                break;
             case ET_WALNUT:
                 spr_add(SPR_ITEM + 0, ex, ey + bob, 0, 0, 1);
                 break;
@@ -1088,6 +1158,9 @@ static void add_play_sprites(void) {
             }
         }
     }
+    /* Mary on the right ledge, from the last phase of the battle */
+    if (game.boss_lock && game.stage == NUM_STAGES - 1 && game.phase >= 2)
+        spr_add(SPR_MARY, (game.width - 6) * TILE - cam, 7 * TILE + oy - spr_h[SPR_MARY], 1, 0, 1);
     /* friends in the network party, in the same stage */
     for (int i = 0; i < v.peer_count; ++i) {
         const peer_t *p = &v.peer[i];
@@ -1128,12 +1201,25 @@ static void add_hud(void) {
         if (!game.boss_lock) text_center(16, card_text[game.stage][0], C_CREAM, 1, 0);
     }
     if (game.boss_lock && game.boss_hp > 0) {
-        int queen = game.stage != NUM_STAGES - 1;
-        text_add(queen ? 52 : 84, 16, queen ? "DAME MOUSERINKS" : "MOUSE KING", C_RED, 1, 0);
-        for (int k = 0; k < game.boss_max; ++k)
-            spr_add(queen ? SPR_FX + (k < game.boss_hp ? 3 : 4) : SPR_CROWN, 184 + k * 9, 17, 0,
-                    !queen && k >= game.boss_hp ? 2 : 0, 1);
+        int king = game.stage == NUM_STAGES - 1;
+        text_add(king ? 84 : 52, 16, king ? "MOUSE KING" : "DAME MOUSERINKS", C_RED, 1, 0);
+        if (king) {     /* seven crowns: a cracked one blinks, a lost one leaves its ghost */
+            for (int k = 0; k < 7; ++k)
+                spr_add(SPR_CROWN, 184 + k * 9, 17, 0, k * 2 + 1 == game.boss_hp ? ((game.tick & 4u) ? 1 : 0)
+                                                                                 : (k * 2 >= game.boss_hp ? 2 : 0), 1);
+            if (game.boss_t < 70) {
+                text_center(52, "SEVEN HEADS, SEVEN CROWNS", C_CREAM, 1, 0);
+                text_center(66, "THE MOUSE KING", C_TITLE_RED, 2, 1);
+            } else if (game.phase && game.phase_t < 70) {
+                text_center(56, game.phase == 1 ? "THE CASTLE SHAKES!" : "MARY THROWS", C_TITLE_RED, 2, 1);
+                if (game.phase == 2) text_center(74, "HER SLIPPER!", C_TITLE_RED, 2, 1);
+            }
+        } else {
+            for (int k = 0; k < game.boss_max; ++k)
+                spr_add(SPR_FX + (k < game.boss_hp ? 3 : 4), 184 + k * 9, 17, 0, 0, 1);
+        }
     }
+    if (game.phase == 3 && !game.cleared) text_center(60, "THE CROWNS FALL!", C_TITLE, 2, 1);
 }
 
 /* ---- the bands above and below the game -------------------------------------------- */
@@ -1207,7 +1293,7 @@ static void draw_title(void) {
     spr_add(SPR_MARY, 276, 100, 1, 0, 1);
     spr_add(SPR_DROSS, 292, 92 + ((t / 30) & 1), 1, 0, 1);
     /* the Mouse King peeking in from the corner */
-    spr_add(SPR_KING + ((t / 12) & 1), 12, 146 + ((t / 24) & 1), 0, 0, 1);
+    spr_add(SPR_KING + ((t / 12) & 1), 0, 136 + ((t / 24) & 1), 0, 0, 1);
     panel.x0 = 62;
     panel.x1 = 258;
     panel.y0 = 76;
@@ -1258,6 +1344,10 @@ static void draw_card(void) {
 static void draw_play(void) {
     v.spr_count = 0;
     v.text_count = 0;
+    /* an earthquake moves the stage a few pixels, less and less */
+    int amp = v.app == APP_PLAY ? (game.shake > 24 ? 3 : (game.shake > 8 ? 2 : (game.shake ? 1 : 0))) : 0;
+    v.shake_x = (int8_t)(amp ? (int)(hash2((int)game.tick, 31) % (uint32_t)(2 * amp + 1)) - amp : 0);
+    v.shake_y = (int8_t)(amp ? (int)(hash2((int)game.tick, 37) % (uint32_t)(2 * amp + 1)) - amp : 0);
     add_hud();
     add_play_sprites();
     if (v.app == APP_PAUSE) {
@@ -1274,11 +1364,12 @@ static void draw_play(void) {
     if (game.cleared && v.app == APP_PLAY) text_center(80, game.stage == NUM_STAGES - 1 ? "VICTORY!" : "STAGE CLEAR!",
                                                        C_TITLE, 2, 1);
     if (game.hero.dead && game.lives <= 1 && !v.demo) text_center(90, "OH NO!", C_RED, 2, 0);
-    render((int)game.cam_x, 1);
+    render((int)game.cam_x + v.shake_x, 1);
 }
 
 static void draw_clear(void) {
     char buf[40], n[12];
+    v.shake_x = v.shake_y = 0;
     v.spr_count = 0;
     v.text_count = 0;
     add_play_sprites();
@@ -1333,7 +1424,7 @@ static void draw_gameover(void) {
         text_center(110, buf, C_GOLD, 1, 0);
     }
     text_center(124, v.store_status == 1 ? "SENT TO THE CARTRIDGE STORE" : "SAVED ON THIS CONSOLE", C_LGREY, 1, 0);
-    spr_add(SPR_KING + (v.app_tick / 10 & 1), 136, 152, 0, 0, 1);
+    spr_add(SPR_KING + ((v.app_tick / 40) & 1 ? 3 : (v.app_tick / 10) & 1), 128, 148, 0, 0, 1);
     render((int)(v.app_tick), 0);
 }
 
@@ -1383,7 +1474,7 @@ static void draw_board(void) {
                 upper_name(nm);
                 int l = str_len(nm);
                 cat(buf, nm);
-                for (; l < 11; ++l) cat(buf, " ");
+                for (; l < 10; ++l) cat(buf, " ");
                 num_to(n, e->score, 8, ' ');
                 cat(buf, n);
                 cat(buf, e->hero ? " MURR" : "  NUT");
@@ -1466,8 +1557,8 @@ static void menu_change(int dir) {
     nh_sfx(&v.music, SFX_MENU, 0);
 }
 
-/* the attract demo: the meadow, the rooftops, the Mouse King, then the rest */
-static const uint8_t demo_order[NUM_STAGES] = {4, 3, 8, 6, 2, 5, 7, 1, 0};
+/* the attract demo: Nuremberg, the Lake of Almond Milk, the Mouse King, then the rest */
+static const uint8_t demo_order[NUM_STAGES] = {4, 8, 12, 5, 6, 9, 3, 11, 2, 7, 10, 1, 0};
 
 static void tick_title(uint32_t in, uint32_t pr) {
     v.title_scroll += 3;
@@ -1524,7 +1615,7 @@ static void tick_play(uint32_t in, uint32_t pr) {
         auto_prev = a;
         in = a;
         pr = apr;
-        int limit = game.stage == NUM_STAGES - 1 ? 40 * 30 : 13 * 30;
+        int limit = game.stage == NUM_STAGES - 1 ? 90 * 30 : 15 * 15;
         if (v.app_tick > limit || (game.cleared && game.clear_timer > 90)) {
             if (++v.demo_stage >= NUM_STAGES) {
                 to_title();
@@ -1619,6 +1710,9 @@ static void tick(uint32_t in, uint32_t pr) {
     if (v.app != APP_PAUSE) snow_tick();
     net_tick();   /* the party keeps going on every screen */
     palette_cycle(game.tick + v.app_tick);
+    battle_light();
+    /* the Mouse King's music runs faster from phase to phase */
+    v.music.tempo = (uint8_t)(v.music.song == SONG_KING ? (game.phase > 2 ? 2 : game.phase) : 0);
     if (v.app != APP_PLAY) ++game.tick;
     nh_music_tick(&v.music);
 }

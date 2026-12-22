@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.2.0 - 2026-12-22
+
+- The Nutcracker is red: jacket, trousers and cap, and so is the coat of young
+  Drosselmeier in the ending.
+- Thirteen chapters instead of nine: new **Mouseolia**, **Nuremberg Market**,
+  **Lake of Almond Milk** and **Chocolate-town**, each with its own palette,
+  light, backdrops and music.
+- The last battle rebuilt: a bigger, redrawn Mouse King who takes fourteen blows
+  in three phases, with shock waves, falling marzipan, charges that daze him
+  against the wall, cavalry, Mary's slipper, screen shake, lightning, a sky that
+  darkens and turns red, and a finale with fireworks. A hero who falls comes back
+  to the phase he had reached. He can no longer leave his arena.
+- Music rearranged: all eight voices in every song (second voice, echo, pads),
+  accents, two-stage drums, finer tempos, new instruments; five new songs with
+  Grieg's *In the Hall of the Mountain King* (faster in each phase of the
+  battle), the swans' theme of *Swan Lake* and *O Tannenbaum*. New roar, quake
+  and crown effects, and brighter noises.
+- *Sound: effects only* now stays silent in the boss fights too.
+- `tools/render_audio.py` renders and measures the songs on the workstation; the
+  host tests play the last battle phase by phase and walk the whole last chapter.
+- Network party session `the-nuthacker-3` (the chapters are renumbered).
+- 127.5 KB package and 127 KB RAM: PRG32's 128 KiB profile is full.
+
 ## 1.1.0 - 2026-12-20
 
 Closer to Hoffmann's tale, and the whole 128 KiB cartridge profile used.

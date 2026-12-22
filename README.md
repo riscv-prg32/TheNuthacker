@@ -5,26 +5,39 @@ A Christmas platform game for **PRG32**, freely inspired by E. T. A. Hoffmann's
 translation by Ascott R. Hope, public domain), with Tchaikovsky's *The
 Nutcracker* (1892, public domain) on an eight-voice SID-like stereo synth.
 
-![Gingerbread Town on the Orange Brook](assets/store/screenshot.png)
+![The Christmas market of Nuremberg](assets/store/screenshot.png)
 
 At midnight on Christmas Eve Godfather Drosselmeier's gilt owl drops its wings
 over the clock and the mice pour out of the parlour floor. Play the wooden
-**Nutcracker**, dressed as Hoffmann describes him (a lilac hussar's jacket with
-white cords, a narrow wooden cloak and a miner's cap), with his sword, or
+**Nutcracker**, in a bright red hussar's jacket with white cords, a red cap and
+a narrow wooden cloak, with his sword, or
 **Murr**, the educated Tom-cat with claws and a double jump, and follow the tale
-through nine chapters to the seven-headed **Mouse King** and his seven crowns.
+through thirteen chapters to the seven-headed **Mouse King** and his seven crowns.
 
 | # | Chapter | Waiting at the end | Music |
 |---|---------|--------------------|-------|
 | 1 | Christmas Eve: the parlour at midnight | Mary | March |
 | 2 | The Glass Cupboard: up the shelves of toys | Mary | March |
-| 3 | The Tale of the Hard Nut: the King's kitchen | Dame Mouserinks, then Princess Pirlipat | Dance of the Reed Flutes |
-| 4 | Interlude: Murr's Rooftops, by moonlight | Miesmies | Sugar Plum Fairy (flute and pizzicato) |
-| 5 | The Sugar-candy Meadow and the Almond and Raisin Gate | Mary | Sugar Plum Fairy (celesta) |
-| 6 | The Christmas-tree Wood | Mary | Sugar Plum Fairy (celesta) |
-| 7 | Gingerbread Town on the Orange Brook | Mary | Russian Dance (Trepak) |
-| 8 | Bonbonstown, on the Lemonade Stream | Mary | March in A |
-| 9 | Confectionerbury: the Rose Lake, the Marzipan Castle, the Mouse King | Mary | March in A, then a battle Sugar Plum |
+| 3 | Mouseolia: the kingdom of the mice behind the skirting board | Mary | In the Hall of the Mountain King, on tiptoe |
+| 4 | The Tale of the Hard Nut: the King's kitchen | Dame Mouserinks, then Princess Pirlipat | Dance of the Reed Flutes |
+| 5 | Nuremberg Market, where the nut Crackatook is found | Godfather Drosselmeier | O Tannenbaum |
+| 6 | Interlude: Murr's Rooftops, by moonlight | Miesmies | Sugar Plum Fairy (flute and pizzicato) |
+| 7 | The Sugar-candy Meadow and the Almond and Raisin Gate | Mary | Sugar Plum Fairy (celesta) |
+| 8 | The Christmas-tree Wood | Mary | O Tannenbaum |
+| 9 | The Lake of Almond Milk, on the backs of the swans | Mary | Swan Lake |
+| 10 | Gingerbread Town on the Orange Brook | Mary | Russian Dance (Trepak) |
+| 11 | Bonbonstown, on the Lemonade Stream | Mary | March in A |
+| 12 | Chocolate-town under siege | Mary | Trepak in A, with brass and battle drums |
+| 13 | Confectionerbury: the Rose Lake, the Marzipan Castle, the Mouse King | Mary | March in A, then In the Hall of the Mountain King |
+
+**The last battle.** Each of the Mouse King's seven crowns takes two blows, and
+the fight has three phases. First he leaps, and every landing sends a shock wave
+both ways along the floor. Then the castle shakes: marzipan falls from the
+ceiling (it glitters before it drops), the cavalry comes, and he charges; make
+him run into the wall and he is dazed. For the last two crowns Mary throws her
+slipper, the sky turns red and he fights in a rage. Blows glance off while he
+leaps or charges. The music speeds up with every phase, a sugar plum appears on
+the left ledge, and a hero who falls comes back to the phase he had reached.
 
 Mouse soldiers, grenadiers that throw cheese, hoppers, the Mouse King's
 cavalry (mouse hussars on rats that charge when they see you) and the
@@ -47,7 +60,8 @@ young Drosselmeier.
 | Title menu | Hero, stage (unlocked chapters), network party, sound, Hall of Nuts, player name |
 
 Leave the title alone for eight seconds and the attract demo starts: the game's
-own autopilot plays the meadow, the rooftops and the fight with the Mouse King.
+own autopilot plays Nuremberg, the Lake of Almond Milk and the battle with the
+Mouse King.
 
 ## What is in the cartridge
 
@@ -64,15 +78,17 @@ own autopilot plays the meadow, the rooftops and the fight with the Mouse King.
   entries only. A scanline renderer composes each row (sky, far layer, near layer,
   tiles, sprites, text, snow) in a 320-byte buffer, hashes it and sends only
   rows that changed, as runs of one index (`prg32_gfx_rect_indexed`).
-- **Sound.** 24 SID-like instruments (pulse with width, saw, triangle, noise,
-  resonant filters) on 8 voices, panned in stereo; 12 songs and 24 effects
+- **Sound.** 26 SID-like instruments (pulse with width, saw, triangle, noise,
+  resonant filters) on 8 voices, panned in stereo; 17 songs and 27 effects
   (pitch slides for jumps and slashes, the clock striking midnight, the
-  cavalry's gallop, Dame Mouserinks' squeal).
+  cavalry's gallop, the seven-headed roar). Every song uses all eight voices:
+  tune, second voice, accompaniment, bass, drums, two pads and an echo. Notes
+  off the beat are softer, and a drum is two sounds, a knock and its body.
   The music is a sequencer in the cartridge (`src/nh_music.h`) driving
-  `prg32_audio_note_on_pan`; effects steal voices 6 and 7 and are panned to
+  `prg32_audio_note_on_pan`; effects borrow voices 6 and 7 (the echo and a pad) and are panned to
   where things happen on screen.
 - **Network party (1-8 players).** With *Network party: on*, the cartridge
-  joins the PRG32 multiplayer session `the-nuthacker-2`. Every friend playing
+  joins the PRG32 multiplayer session `the-nuthacker-3`. Every friend playing
   appears as a ghost Nutcracker or Murr in your world when on the same chapter;
   standing within six tiles of one makes you **carol**, and every point counts
   double. The party page of the Hall of Nuts shows everyone's live score.
@@ -84,9 +100,9 @@ own autopilot plays the meadow, the rooftops and the fight with the Mouse King.
   (`prg32_score_sync_remote`); *A* on the party page opens the Store board.
 
 Built with ABI 1.20 (`abi_hash 0x5aa3dfdd`) for PRG32's 128 KiB profile (the
-default on ESP32-C6 and QEMU): portable (no relocations), 100 KB of code and
-data in a 110 KB package (limit 128 KiB), 110 KB of cartridge RAM (limit
-128 KiB). Firmware built with the 64 KiB or 32 KiB profile rejects it.
+default on ESP32-C6 and QEMU): portable (no relocations), 117 KB of code and
+data in a 127.5 KB package (limit 128 KiB), 127 KB of cartridge RAM (limit
+128 KiB): the profile is full. Firmware built with the 64 KiB or 32 KiB profile rejects it.
 
 ## Build, test, record, pack
 
@@ -113,7 +129,7 @@ scripts/pack-store-bundle.sh
 - `tests/run_tests.sh` runs the unmodified cartridge source on the workstation
   against the real PRG32 headers: the whole flow, the leaderboards and their
   persistence, the party, a repaint check of the row renderer, and the
-  autopilot clearing every chapter (and beating the Mouse King). `shots` also
+  autopilot clearing every chapter, and the Mouse King's battle phase by phase. `shots` also
   writes every screen to `build/shots/`.
 - `scripts/build.sh` regenerates art, levels and music, proves position
   independence, builds `dist/the-nuthacker-{esp32c6,qemu}.prg32` with metadata,
@@ -136,8 +152,9 @@ src/nh_music.h         the sequencer and sound effects
 src/gen/*.inc          generated art, stages and music (committed)
 tools/build_art.py     palettes, tiles and sprites (original pixel art)
 tools/art_backdrops.py the painted backdrop props of every chapter
-tools/build_levels.py  the nine chapters (--print shows them, --check walks them)
+tools/build_levels.py  the thirteen chapters (--print shows them, --check walks them)
 tools/build_audio.py   instruments, arrangements and effects -> audio/audio.json
+tools/render_audio.py  plays and measures the songs through a model of the synth
 tools/make_store_art.py  Store icon and screenshot from the host renderer
 tests/                 host harness and tests
 scripts/               build, QEMU preview, Store bundle
@@ -151,7 +168,9 @@ Concept and project lead: Raffaele Montella (UniParthenope). Game design,
 programming, pixel art, music arrangement and documentation: Claude Code
 (Anthropic). Story after E. T. A. Hoffmann; music after P. I. Tchaikovsky,
 *The Nutcracker*, Op. 71: the March, the Dance of the Sugar Plum Fairy, the
-Russian Dance (Trepak) and the Dance of the Reed Flutes, in an original
+Russian Dance (Trepak) and the Dance of the Reed Flutes, and the swans' theme of
+*Swan Lake*; after E. Grieg, *In the Hall of the Mountain King*; and the carol
+*O Tannenbaum*; all in the public domain, in an original
 arrangement with original variations and jingles. No samples, no
 recordings, nothing traced. Tools follow The Trerrote Connection and Pompeii
 (PRG32 family). MIT licence, see [LICENSE](LICENSE).

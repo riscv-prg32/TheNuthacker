@@ -6,140 +6,140 @@
       "sample_id": 35790,
       "default_volume": 255,
       "default_pan": 0,
-      "attack": 2,
-      "decay": 70,
-      "sustain": 160,
-      "release": 34
+      "attack": 3,
+      "decay": 96,
+      "sustain": 150,
+      "release": 44
     },
     {
       "name": "lead_b",
       "sample_id": 35798,
       "default_volume": 255,
       "default_pan": 0,
-      "attack": 2,
-      "decay": 70,
-      "sustain": 160,
-      "release": 34
+      "attack": 3,
+      "decay": 96,
+      "sustain": 150,
+      "release": 44
     },
     {
       "name": "lead_c",
       "sample_id": 35806,
       "default_volume": 255,
       "default_pan": 0,
-      "attack": 2,
-      "decay": 70,
-      "sustain": 160,
-      "release": 34
+      "attack": 3,
+      "decay": 96,
+      "sustain": 150,
+      "release": 44
     },
     {
       "name": "brass",
-      "sample_id": 35553,
+      "sample_id": 35681,
       "default_volume": 255,
       "default_pan": 0,
-      "attack": 6,
-      "decay": 80,
-      "sustain": 170,
-      "release": 40
+      "attack": 14,
+      "decay": 90,
+      "sustain": 176,
+      "release": 46
     },
     {
       "name": "celesta",
-      "sample_id": 33760,
+      "sample_id": 35782,
       "default_volume": 255,
       "default_pan": 0,
       "attack": 0,
-      "decay": 62,
-      "sustain": 40,
-      "release": 60
+      "decay": 128,
+      "sustain": 0,
+      "release": 90
     },
     {
       "name": "bass",
-      "sample_id": 34592,
+      "sample_id": 35425,
       "default_volume": 255,
       "default_pan": 0,
       "attack": 0,
-      "decay": 70,
-      "sustain": 120,
-      "release": 24
+      "decay": 104,
+      "sustain": 110,
+      "release": 28
     },
     {
       "name": "pizz",
-      "sample_id": 34578,
+      "sample_id": 35738,
       "default_volume": 255,
       "default_pan": 0,
       "attack": 0,
-      "decay": 40,
+      "decay": 66,
       "sustain": 0,
-      "release": 16
+      "release": 30
     },
     {
       "name": "kick",
-      "sample_id": 36003,
+      "sample_id": 34784,
       "default_volume": 255,
       "default_pan": 0,
       "attack": 0,
-      "decay": 40,
+      "decay": 92,
+      "sustain": 0,
+      "release": 20
+    },
+    {
+      "name": "snare",
+      "sample_id": 35811,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 66,
+      "sustain": 0,
+      "release": 20
+    },
+    {
+      "name": "hat",
+      "sample_id": 36835,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 34,
       "sustain": 0,
       "release": 10
     },
     {
-      "name": "snare",
-      "sample_id": 33635,
-      "default_volume": 255,
-      "default_pan": 0,
-      "attack": 0,
-      "decay": 30,
-      "sustain": 0,
-      "release": 12
-    },
-    {
-      "name": "hat",
-      "sample_id": 33763,
-      "default_volume": 255,
-      "default_pan": 0,
-      "attack": 0,
-      "decay": 14,
-      "sustain": 0,
-      "release": 6
-    },
-    {
       "name": "pad",
-      "sample_id": 33632,
+      "sample_id": 33313,
       "default_volume": 255,
       "default_pan": 0,
-      "attack": 30,
-      "decay": 80,
-      "sustain": 180,
-      "release": 80
+      "attack": 70,
+      "decay": 90,
+      "sustain": 200,
+      "release": 120
     },
     {
       "name": "flute",
       "sample_id": 34784,
       "default_volume": 255,
       "default_pan": 0,
-      "attack": 10,
-      "decay": 60,
-      "sustain": 190,
-      "release": 40
+      "attack": 16,
+      "decay": 80,
+      "sustain": 200,
+      "release": 50
     },
     {
       "name": "strings",
-      "sample_id": 34401,
+      "sample_id": 34529,
       "default_volume": 255,
       "default_pan": 0,
-      "attack": 20,
-      "decay": 90,
-      "sustain": 170,
-      "release": 60
+      "attack": 44,
+      "decay": 100,
+      "sustain": 190,
+      "release": 96
     },
     {
       "name": "crash",
-      "sample_id": 34531,
+      "sample_id": 34787,
       "default_volume": 255,
       "default_pan": 0,
       "attack": 0,
-      "decay": 110,
+      "decay": 180,
       "sustain": 0,
-      "release": 60
+      "release": 90
     },
     {
       "name": "sfx_blip",
@@ -157,13 +157,33 @@
       "default_volume": 255,
       "default_pan": 0,
       "attack": 0,
-      "decay": 70,
+      "decay": 84,
       "sustain": 0,
-      "release": 50
+      "release": 60
     },
     {
       "name": "sfx_noise",
-      "sample_id": 34595,
+      "sample_id": 34787,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 48,
+      "sustain": 0,
+      "release": 20
+    },
+    {
+      "name": "sfx_low",
+      "sample_id": 36323,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 72,
+      "sustain": 0,
+      "release": 30
+    },
+    {
+      "name": "sfx_saw",
+      "sample_id": 36705,
       "default_volume": 255,
       "default_pan": 0,
       "attack": 0,
@@ -172,44 +192,24 @@
       "release": 16
     },
     {
-      "name": "sfx_low",
-      "sample_id": 36131,
-      "default_volume": 255,
-      "default_pan": 0,
-      "attack": 0,
-      "decay": 60,
-      "sustain": 0,
-      "release": 24
-    },
-    {
-      "name": "sfx_saw",
-      "sample_id": 36641,
-      "default_volume": 255,
-      "default_pan": 0,
-      "attack": 0,
-      "decay": 36,
-      "sustain": 0,
-      "release": 14
-    },
-    {
       "name": "reed",
-      "sample_id": 35546,
+      "sample_id": 35610,
       "default_volume": 255,
       "default_pan": 0,
-      "attack": 8,
-      "decay": 60,
-      "sustain": 170,
-      "release": 36
+      "attack": 12,
+      "decay": 80,
+      "sustain": 180,
+      "release": 44
     },
     {
       "name": "balalaika",
-      "sample_id": 34698,
+      "sample_id": 35786,
       "default_volume": 255,
       "default_pan": 0,
       "attack": 0,
-      "decay": 30,
-      "sustain": 30,
-      "release": 20
+      "decay": 62,
+      "sustain": 20,
+      "release": 26
     },
     {
       "name": "sfx_square",
@@ -223,23 +223,43 @@
     },
     {
       "name": "sfx_chime",
-      "sample_id": 33760,
+      "sample_id": 34784,
       "default_volume": 255,
       "default_pan": 0,
       "attack": 0,
-      "decay": 150,
+      "decay": 170,
       "sustain": 0,
-      "release": 120
+      "release": 140
     },
     {
       "name": "sfx_rasp",
-      "sample_id": 36422,
+      "sample_id": 36486,
       "default_volume": 255,
       "default_pan": 0,
       "attack": 0,
-      "decay": 40,
+      "decay": 44,
       "sustain": 0,
-      "release": 16
+      "release": 18
+    },
+    {
+      "name": "harp",
+      "sample_id": 34718,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 0,
+      "decay": 96,
+      "sustain": 0,
+      "release": 60
+    },
+    {
+      "name": "sfx_growl",
+      "sample_id": 36385,
+      "default_volume": 255,
+      "default_pan": 0,
+      "attack": 6,
+      "decay": 120,
+      "sustain": 120,
+      "release": 60
     }
   ]
 }

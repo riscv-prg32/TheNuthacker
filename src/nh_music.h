@@ -3,12 +3,17 @@
  *
  * The pattern/order design of the 8-bit trackers: a pattern is 16 sixteenth
  * notes, and each voice of a song lists one pattern per bar. Voice v plays on
- * synth channel v. Effects play on channels 6 and 7: free during play, whose
- * songs use six voices, and borrowed from the music on the eight-voice title.
+ * synth channel v. Effects borrow channels 6 and 7 from the music, whose songs
+ * keep their echo and second pad there.
+ *
+ * A song's speed is in half ticks per sixteenth, so tempos between two tick
+ * counts are possible, and `tempo` shortens it (the Mouse King's fight). A drum
+ * is two sounds a tick apart, a knock and its body, as on the SID.
  *
  * Per voice: a pulse-width sweep (the instrument cycles through `sweep`
  * neighbours, as the SID's PWM does), a stereo position and a ping-pong
- * swing that bounces each new note between the speakers.
+ * swing that bounces each new note between the speakers, and an accent that
+ * plays the notes off the beat more softly.
  *
  * No PRG32 call here: the includer defines NH_NOTE_ON and NH_NOTE_OFF.
  */
@@ -30,7 +35,9 @@ typedef struct {
 typedef struct {
     uint16_t song_off;
     uint8_t song, playing, bars, voices, loop, fps, tempo;
-    uint8_t bar, step, frames, finished;
+    uint8_t bar, step, finished;
+    int8_t frames;          /* half ticks to the next step */
+    uint8_t drum_ch, drum_inst, drum_note, drum_vol;    /* the body of the last drum */
     uint8_t count[NH_VOICES];
     int8_t swing[NH_VOICES];
     nh_sfx_t fx[NH_SFX_CHANNELS];
@@ -65,7 +72,8 @@ static void nh_music_play(nh_music_t *m, int song) {
     m->loop = d[3];
     m->bar = 0;
     m->step = 0;
-    m->frames = 1;
+    m->frames = 0;
+    m->drum_inst = 0;
     m->playing = 1;
     m->finished = 0;
     m->tempo = 0;
@@ -88,7 +96,8 @@ static void nh_music_step(nh_music_t *m) {
     for (int v = 0; v < m->voices; ++v) {
         const uint8_t *h = nh_voice(m, v);
         const uint8_t *order = h + NH_VOICE_HEADER + m->bar * 2;
-        uint8_t value = music_patterns[order[0] * MUSIC_STEPS + m->step];
+        /* a pattern number of ten bits and a signed transposition of six */
+        uint8_t value = music_patterns[(order[0] | ((order[1] & 0xc0) << 2)) * MUSIC_STEPS + m->step];
         if (nh_fx_busy(m, v)) continue;
         if (value == MUSIC_OFF) {
             NH_NOTE_OFF(v);
@@ -96,11 +105,17 @@ static void nh_music_step(nh_music_t *m) {
             int inst = h[0], note = value, vol = h[1];
             int pan = (int8_t)h[2];
             if (value < 12) {                       /* drums */
-                inst = drum_inst[(value - 2) & 3];
-                note = value == 2 ? 36 : (value == 3 ? 50 : (value == 4 ? 90 : 60));
+                const uint8_t *kit = drum_kit + ((value - 2) & 3) * 4;
+                inst = kit[0];
+                note = kit[1];
                 if (value == 4) { vol = vol * 2 / 3; pan = (m->count[v] & 1) ? 24 : -24; }
+                m->drum_ch = (uint8_t)v;
+                m->drum_inst = kit[2];
+                m->drum_note = kit[3];
+                m->drum_vol = nh_scale(m, vol);
             } else {
-                note += (int8_t)order[1];
+                note += ((order[1] & 63) ^ 32) - 32;
+                if (m->step & 3) vol -= vol * h[5] * ((m->step & 1) ? 2 : 1) / 32;
                 if (h[4] > 1) inst += m->count[v] % h[4];
                 if (h[3]) {
                     m->swing[v] = (int8_t)-m->swing[v];
@@ -142,10 +157,17 @@ static void nh_sfx(nh_music_t *m, int id, int pan) {
 
 /* Once per tick. */
 static void nh_music_tick(nh_music_t *m) {
-    if (m->playing && --m->frames == 0) {
-        int fps = m->fps - m->tempo;
-        m->frames = (uint8_t)(fps < 2 ? 2 : fps);
-        nh_music_step(m);
+    if (m->playing) {
+        if (m->drum_inst) {
+            if (!nh_fx_busy(m, m->drum_ch)) NH_NOTE_ON(m->drum_ch, m->drum_inst, m->drum_note, m->drum_vol, 0);
+            m->drum_inst = 0;
+        }
+        m->frames = (int8_t)(m->frames - 2);
+        if (m->frames <= 0) {
+            int fps = m->fps - m->tempo;
+            m->frames = (int8_t)(m->frames + (fps < 4 ? 4 : fps));
+            nh_music_step(m);
+        }
     }
     for (int i = 0; i < NH_SFX_CHANNELS; ++i) {
         nh_sfx_t *f = &m->fx[i];
